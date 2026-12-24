@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import com.example.ui.theme.fluentCardBorder
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -139,12 +140,14 @@ fun ProfileScreen(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Kembali",
+                    tint = MaterialTheme.colorScheme.onBackground,
                 )
             }
             Text(
                 text = stringResource(R.string.nav_profile),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
             )
         }
 
@@ -185,7 +188,7 @@ fun ProfileScreen(
                 Text(
                     text = "Informasi Usaha & Kontak",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
@@ -195,7 +198,9 @@ fun ProfileScreen(
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
+                    border = fluentCardBorder(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
@@ -246,7 +251,7 @@ fun ProfileScreen(
                 Text(
                     text = "Akun & Sinkronisasi",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
@@ -256,7 +261,9 @@ fun ProfileScreen(
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
+                    border = fluentCardBorder(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -523,7 +530,7 @@ private fun ProfileHeroCard(
                     Text(
                         text = displayBusinessName,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -567,6 +574,8 @@ private fun ProfileActivitySummaryCard(
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = fluentCardBorder(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -673,7 +682,7 @@ private fun ProfileDetailRow(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (isPlaceholder) FontWeight.Normal else FontWeight.Medium,
                 color = if (isPlaceholder) {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
@@ -721,7 +730,8 @@ private fun EditProfileSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             modifier = Modifier

@@ -54,8 +54,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -74,6 +76,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import android.net.Uri
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -88,6 +92,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.auth.signOutUser
 import com.example.data.AppSettings
+import com.example.data.GradientPreset
 import com.example.data.MovementType
 import com.example.data.StockItem
 import com.example.data.ThemeMode
@@ -98,6 +103,10 @@ import com.example.ui.InventoryViewModel
 import com.example.ui.components.ItemDetailSheet
 import com.example.ui.components.ItemFormSheet
 import com.example.ui.components.StockAdjustDialog
+import androidx.compose.material3.HorizontalDivider
+import com.example.ui.theme.LocalFluentDesignEnabled
+import com.example.ui.theme.ThemeBackdropBox
+import com.example.ui.theme.fluentHairlineDividerColor
 import com.google.firebase.auth.FirebaseUser
 
 enum class AppTab(
@@ -121,7 +130,11 @@ fun StokKuApp(
     viewModel: InventoryViewModel,
     settings: AppSettings,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetGradientPreset: (GradientPreset) -> Unit = {},
+    onSaveCustomBackgroundImage: suspend (Uri) -> Boolean = { false },
+    onClearCustomBackgroundImage: () -> Unit = {},
     onSetDynamicColor: (Boolean) -> Unit,
+    onSetFluentDesign: (ThemeMode, Boolean) -> Unit = { _, _ -> },
     onSetDefaultMinStock: (Long) -> Unit,
     onSetShowLowStockAlerts: (Boolean) -> Unit,
     onSetConfirmBeforeDelete: (Boolean) -> Unit,
@@ -193,19 +206,33 @@ fun StokKuApp(
 
     val allItems = (itemsState as? UiState.Success)?.data.orEmpty()
     val selectedItem = selectedItemId?.let { id -> allItems.firstOrNull { it.id == id } }
+    val hasRichBackdrop = settings.themeMode == ThemeMode.GRADIENT || settings.themeMode == ThemeMode.IMAGE
+    val isFluent = LocalFluentDesignEnabled.current
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 600.dp
+    ThemeBackdropBox(settings = settings, modifier = modifier) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useRail = maxWidth >= 600.dp
 
-        Scaffold(
-            contentWindowInsets = WindowInsets.safeDrawing,
-            containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                    ),
+            Scaffold(
+                contentWindowInsets = WindowInsets.safeDrawing,
+                containerColor = if (hasRichBackdrop) {
+                    Color.Transparent
+                } else {
+                    MaterialTheme.colorScheme.background
+                },
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                topBar = {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = if (hasRichBackdrop) {
+                                Color.Transparent
+                            } else {
+                                MaterialTheme.colorScheme.background
+                            },
+                            titleContentColor = MaterialTheme.colorScheme.onBackground,
+                            actionIconContentColor = MaterialTheme.colorScheme.onBackground,
+                        ),
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -355,10 +382,30 @@ fun StokKuApp(
             },
             bottomBar = {
                 if (!useRail) {
-                    NavigationBar(
-                        windowInsets = WindowInsets.navigationBars,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) {
+                    Column {
+                        if (isFluent) {
+                            HorizontalDivider(
+                                thickness = 1.dp,
+                                color = fluentHairlineDividerColor(),
+                            )
+                        }
+                        NavigationBar(
+                            windowInsets = WindowInsets.navigationBars,
+                            containerColor = if (hasRichBackdrop) {
+                                MaterialTheme.colorScheme.surfaceContainerLow.copy(
+                                    alpha = if (isFluent) 0.86f else 0.95f
+                                )
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                        ) {
+                        val navBarColors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         AppTab.entries.forEach { tab ->
                             val selected = !showProfile && !showSettings && currentTab == tab
                             NavigationBarItem(
@@ -368,6 +415,7 @@ fun StokKuApp(
                                     showSettings = false
                                     currentTab = tab
                                 },
+                                colors = navBarColors,
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
@@ -384,6 +432,7 @@ fun StokKuApp(
                                 modifier = Modifier.testTag(tab.testTag),
                             )
                         }
+                    }
                     }
                 }
             },
@@ -407,9 +456,22 @@ fun StokKuApp(
             ) {
                 if (useRail) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = if (hasRichBackdrop) {
+                            MaterialTheme.colorScheme.surfaceContainerLow.copy(
+                                alpha = if (isFluent) 0.86f else 0.95f
+                            )
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
                         modifier = Modifier.fillMaxHeight(),
                     ) {
+                        val navRailColors = NavigationRailItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         Spacer(Modifier.weight(0.15f))
                         AppTab.entries.forEach { tab ->
                             val selected = !showProfile && !showSettings && currentTab == tab
@@ -420,6 +482,7 @@ fun StokKuApp(
                                     showSettings = false
                                     currentTab = tab
                                 },
+                                colors = navRailColors,
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
@@ -498,7 +561,11 @@ fun StokKuApp(
                                     movementsCount = (movementsState as? UiState.Success)?.data?.size ?: 0,
                                     settings = settings,
                                     onSetThemeMode = onSetThemeMode,
+                                    onSetGradientPreset = onSetGradientPreset,
+                                    onSaveCustomBackgroundImage = onSaveCustomBackgroundImage,
+                                    onClearCustomBackgroundImage = onClearCustomBackgroundImage,
                                     onSetDynamicColor = onSetDynamicColor,
+                                    onSetFluentDesign = onSetFluentDesign,
                                     onSetDefaultMinStock = onSetDefaultMinStock,
                                     onSetShowLowStockAlerts = onSetShowLowStockAlerts,
                                     onSetConfirmBeforeDelete = onSetConfirmBeforeDelete,
@@ -646,6 +713,7 @@ fun StokKuApp(
                 }
             }
         }
+        }
     }
 
     if (showCreateForm || editingItem != null) {
@@ -734,6 +802,9 @@ fun StokKuApp(
     if (showSignOutDialog && user != null) {
         AlertDialog(
             onDismissRequest = { showSignOutDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Keluar dari StokKu?") },
             text = {
                 Text("Anda masuk sebagai ${user.email ?: user.displayName ?: "Akun Google"}. Data stok tetap tersimpan aman di cloud.")

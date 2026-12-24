@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.Image
+import com.example.ui.theme.fluentCardBorder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -299,14 +300,14 @@ private fun WelcomeSummaryBanner(
             Text(
                 text = "Halo, $firstName",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = formatStockHeaderTitle(items),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.86f),
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.95f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -325,11 +326,11 @@ private fun WelcomeSummaryBanner(
                     text = "Total Berat: $totalWeightText",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.94f),
+                    color = MaterialTheme.colorScheme.onPrimary,
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.28f))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -339,7 +340,7 @@ private fun WelcomeSummaryBanner(
                 Text(
                     text = "Nilai Aset: ${formatRupiah(summary.totalValue)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
                 )
                 Text(
                     text = if (alertCount > 0) {
@@ -348,7 +349,7 @@ private fun WelcomeSummaryBanner(
                         "${summary.totalProducts} jenis barang"
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
                 )
             }
         }
@@ -364,6 +365,7 @@ private fun QuickSummaryStrip(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("dashboard_quick_summary"),
@@ -496,7 +498,7 @@ private fun TodayRawUsageCard(
                 Text(
                     text = "Bahan Baku Terpakai Hari Ini",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.90f),
+                    color = MaterialTheme.colorScheme.onPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -527,13 +529,13 @@ private fun TodayRawUsageCard(
                 Text(
                     text = "Belum ada bahan baku yang tercatat hari ini.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.94f),
                 )
             } else {
                 displayRows.forEachIndexed { index, usage ->
                     if (index > 0) {
                         HorizontalDivider(
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f),
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.28f),
                         )
                     }
                     val kgDisplay = if (usage.usedSacks > 0L && usage.remainingKg > 1e-6) {
@@ -553,7 +555,7 @@ private fun TodayRawUsageCard(
                             Text(
                                 text = usage.itemName,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.86f),
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.95f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
@@ -563,7 +565,7 @@ private fun TodayRawUsageCard(
                                 Text(
                                     text = "Total ${formatKgDecimal(usage.totalUsedKg)}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.86f),
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.95f),
                                 )
                             }
                         }
@@ -586,7 +588,7 @@ private fun TodayRawUsageCard(
                                 Text(
                                     text = "sak",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.90f),
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
                                     modifier = Modifier.alignByBaseline(),
                                 )
                             }
@@ -594,7 +596,7 @@ private fun TodayRawUsageCard(
                             Text(
                                 text = "•",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f),
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f),
                                 modifier = Modifier.padding(bottom = 2.dp),
                             )
 
@@ -612,7 +614,7 @@ private fun TodayRawUsageCard(
                                 Text(
                                     text = "kg",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.90f),
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
                                     modifier = Modifier.alignByBaseline(),
                                 )
                             }
@@ -621,7 +623,7 @@ private fun TodayRawUsageCard(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.28f))
 
             Row(
                 modifier = Modifier
@@ -633,7 +635,7 @@ private fun TodayRawUsageCard(
                 Text(
                     text = "Total Terpakai",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
                 )
                 Text(
                     text = formatKgDecimal(totalAllUsedKg),
@@ -660,7 +662,9 @@ private fun LowStockAlertCard(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
+        border = fluentCardBorder(),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onCardClick),
@@ -748,7 +752,9 @@ fun MovementRowCard(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
+        border = fluentCardBorder(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -822,7 +828,9 @@ private fun EmptyInventoryHeroCard(onAddNewItem: () -> Unit) {
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
+        border = fluentCardBorder(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -880,9 +888,15 @@ private fun SectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
         )
         if (actionLabel != null) {
-            TextButton(onClick = onAction) {
+            TextButton(
+                onClick = onAction,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ),
+            ) {
                 Text(actionLabel)
                 Spacer(Modifier.width(4.dp))
                 Icon(

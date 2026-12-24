@@ -51,17 +51,32 @@ class MainActivity : ComponentActivity() {
             val appContext = LocalContext.current.applicationContext
             val settingsStore = remember(appContext) { SettingsStore(appContext) }
             val settings by settingsStore.settings.collectAsStateWithLifecycle()
-            DisposableEffect(Unit) {
-                enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-                    navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-                )
+            DisposableEffect(settings.themeMode) {
+                if (settings.themeMode == ThemeMode.LIGHT) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT,
+                        ),
+                        navigationBarStyle = SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT,
+                        ),
+                    )
+                } else {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                        navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                    )
+                }
                 onDispose {}
             }
 
             StokKuTheme(
-                darkTheme = true,
+                themeMode = settings.themeMode,
+                gradientPreset = settings.gradientPreset,
                 dynamicColor = settings.dynamicColor,
+                fluentDesign = settings.isFluentDesignActive,
             ) {
                 AppNavigation(
                     settings = settings,
@@ -139,7 +154,11 @@ fun AppNavigation(
                     viewModel = viewModel,
                     settings = settings,
                     onSetThemeMode = settingsStore::setThemeMode,
+                    onSetGradientPreset = settingsStore::setGradientPreset,
+                    onSaveCustomBackgroundImage = settingsStore::saveCustomBackgroundImage,
+                    onClearCustomBackgroundImage = settingsStore::clearCustomBackgroundImage,
                     onSetDynamicColor = settingsStore::setDynamicColor,
+                    onSetFluentDesign = settingsStore::setFluentDesign,
                     onSetDefaultMinStock = settingsStore::setDefaultMinStock,
                     onSetShowLowStockAlerts = settingsStore::setShowLowStockAlerts,
                     onSetConfirmBeforeDelete = settingsStore::setConfirmBeforeDelete,
@@ -178,7 +197,11 @@ fun AppNavigation(
                     viewModel = viewModel,
                     settings = settings,
                     onSetThemeMode = settingsStore::setThemeMode,
+                    onSetGradientPreset = settingsStore::setGradientPreset,
+                    onSaveCustomBackgroundImage = settingsStore::saveCustomBackgroundImage,
+                    onClearCustomBackgroundImage = settingsStore::clearCustomBackgroundImage,
                     onSetDynamicColor = settingsStore::setDynamicColor,
+                    onSetFluentDesign = settingsStore::setFluentDesign,
                     onSetDefaultMinStock = settingsStore::setDefaultMinStock,
                     onSetShowLowStockAlerts = settingsStore::setShowLowStockAlerts,
                     onSetConfirmBeforeDelete = settingsStore::setConfirmBeforeDelete,
@@ -195,6 +218,7 @@ fun AppNavigation(
 
         else -> {
             AuthScreen(
+                settings = settings,
                 onAuthSuccess = {
                     prefs.edit().putBoolean(KEY_OFFLINE_MODE, false).apply()
                     isOfflineMode = false

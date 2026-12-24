@@ -1,10 +1,12 @@
 package com.example
 
+import com.example.data.AppSettings
 import com.example.data.ExpenseRecord
 import com.example.data.MovementType
 import com.example.data.SaleRecord
 import com.example.data.StockItem
 import com.example.data.StockMovement
+import com.example.data.ThemeMode
 import com.example.data.buildEditedSalePayload
 import com.example.data.calculateFinishedStockKgExact
 import com.example.data.calculateQuickSaleBreakdown
@@ -511,5 +513,28 @@ class ExampleUnitTest {
     assertEquals(250.0, resetPlan.restoredTotalKg, 1e-6)
     assertEquals(10L, resetPlan.newQuantitySak)
     assertEquals(0.0, resetPlan.newExtraKg, 1e-6)
+  }
+
+  @Test
+  fun `AppSettings resolves Fluent Design System independently per applied theme`() {
+    val settings = AppSettings(
+      themeMode = ThemeMode.LIGHT,
+      fluentByTheme = mapOf(
+        ThemeMode.LIGHT to true,
+        ThemeMode.DARK to false,
+        ThemeMode.GRADIENT to true,
+        ThemeMode.IMAGE to false,
+      ),
+    )
+
+    assertTrue(settings.isFluentEnabledFor(ThemeMode.LIGHT))
+    assertFalse(settings.isFluentEnabledFor(ThemeMode.DARK))
+    assertTrue(settings.isFluentEnabledFor(ThemeMode.GRADIENT))
+    assertFalse(settings.isFluentEnabledFor(ThemeMode.IMAGE))
+    assertTrue(settings.isFluentDesignActive)
+
+    assertFalse(settings.copy(themeMode = ThemeMode.DARK).isFluentDesignActive)
+    assertTrue(settings.copy(themeMode = ThemeMode.GRADIENT).isFluentDesignActive)
+    assertFalse(settings.copy(themeMode = ThemeMode.IMAGE).isFluentDesignActive)
   }
 }

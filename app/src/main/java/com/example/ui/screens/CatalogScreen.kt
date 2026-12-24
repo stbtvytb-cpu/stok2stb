@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.Image
+import com.example.ui.theme.fluentCardBorder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -35,10 +36,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,10 +134,33 @@ fun CatalogScreen(
             },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
+                unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .testTag("search_items_input"),
+        )
+
+        val chipColors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            labelColor = MaterialTheme.colorScheme.onSurface,
+            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
         )
 
         Row(
@@ -147,6 +173,12 @@ fun CatalogScreen(
             FilterChip(
                 selected = catalogFilter == CatalogFilter.ALL,
                 onClick = { onSelectFilter(CatalogFilter.ALL) },
+                colors = chipColors,
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = catalogFilter == CatalogFilter.ALL,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
                 label = { Text("Semua") },
             )
             FilterChip(
@@ -159,6 +191,12 @@ fun CatalogScreen(
                     }
                     onSelectFilter(next)
                 },
+                colors = chipColors,
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = catalogFilter == CatalogFilter.LOW_STOCK,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
                 leadingIcon = {
                     Icon(
                         Icons.Filled.WarningAmber,
@@ -173,6 +211,12 @@ fun CatalogScreen(
                     FilterChip(
                         selected = false,
                         onClick = { showRemainingStockDialog = true },
+                        colors = chipColors,
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = false,
+                            borderColor = MaterialTheme.colorScheme.outlineVariant,
+                        ),
                         leadingIcon = {
                             Icon(
                                 Icons.Filled.Scale,
@@ -189,6 +233,12 @@ fun CatalogScreen(
                 FilterChip(
                     selected = false,
                     onClick = onOpenProduction,
+                    colors = chipColors,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = false,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    ),
                     leadingIcon = {
                         Icon(
                             Icons.Filled.Factory,
@@ -250,6 +300,7 @@ fun CatalogScreen(
                                     "Barang Tidak Ditemukan"
                                 },
                                 style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 textAlign = TextAlign.Center,
                             )
                             Text(
@@ -388,7 +439,7 @@ private fun CatalogStockHeaderCard(
                     Text(
                         text = "${items.size} jenis • 1 sak = $sackWeightKg kg",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.95f),
                     )
                 }
             }
@@ -404,7 +455,7 @@ private fun CatalogStockHeaderCard(
                     text = totalWeightText,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
                 )
             }
         }
@@ -427,7 +478,9 @@ private fun StockItemCard(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
+        border = fluentCardBorder(),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
@@ -531,6 +584,7 @@ private fun StockItemCard(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -550,6 +604,7 @@ private fun StockItemCard(
                                 text = formatCompactNumber(item.quantity),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 6.dp),
                             )
                             IconButton(onClick = onIncrement) {

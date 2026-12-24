@@ -1,8 +1,12 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -10,6 +14,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +29,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,10 +47,16 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Gradient
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storage
@@ -55,6 +69,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,23 +85,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.R
 import com.example.data.AppSettings
+import com.example.data.GradientPreset
 import com.example.data.StockItem
 import com.example.data.ThemeMode
 import com.example.ui.components.formatCompactNumber
@@ -94,7 +119,18 @@ import com.example.ui.components.formatKgDecimal
 import com.example.ui.components.formatRupiah
 import com.example.ui.components.formatStockDisplay
 import com.example.ui.components.formatTotalWeightKg
+import com.example.ui.theme.DarkBackground
+import com.example.ui.theme.DarkMintPrimary
+import com.example.ui.theme.DarkSurfaceContainerHigh
+import com.example.ui.theme.ForestPrimary
+import com.example.ui.theme.WarmBackground
+import com.example.ui.theme.WarmSurfaceContainer
+import com.example.ui.theme.fluentCardBorder
+import com.example.ui.theme.gradientColorsFor
+import com.example.ui.theme.gradientGlowColorFor
 import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.launch
+import java.io.File
 
 enum class SettingsSubMenu {
     MAIN,
@@ -120,7 +156,11 @@ fun SettingsScreen(
     movementsCount: Int,
     settings: AppSettings,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetGradientPreset: (GradientPreset) -> Unit = {},
+    onSaveCustomBackgroundImage: suspend (Uri) -> Boolean = { false },
+    onClearCustomBackgroundImage: () -> Unit = {},
     onSetDynamicColor: (Boolean) -> Unit,
+    onSetFluentDesign: (ThemeMode, Boolean) -> Unit = { _, _ -> },
     onSetDefaultMinStock: (Long) -> Unit,
     onSetShowLowStockAlerts: (Boolean) -> Unit,
     onSetConfirmBeforeDelete: (Boolean) -> Unit,
@@ -181,7 +221,12 @@ fun SettingsScreen(
                 settings = settings,
                 onBack = { onNavigateSubMenu(SettingsSubMenu.MAIN) },
                 onSetThemeMode = onSetThemeMode,
+                onSetGradientPreset = onSetGradientPreset,
+                onSaveCustomBackgroundImage = onSaveCustomBackgroundImage,
+                onClearCustomBackgroundImage = onClearCustomBackgroundImage,
                 onSetDynamicColor = onSetDynamicColor,
+                onSetFluentDesign = onSetFluentDesign,
+                onNotify = onNotify,
             )
 
             SettingsSubMenu.SACK_UNIT -> SackUnitSubMenu(
@@ -253,7 +298,9 @@ private fun SettingsMainMenu(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
+                border = fluentCardBorder(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onOpenProfile)
@@ -290,7 +337,7 @@ private fun SettingsMainMenu(
             Text(
                 text = "Menu Pengaturan",
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
@@ -300,7 +347,9 @@ private fun SettingsMainMenu(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
+                border = fluentCardBorder(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column {
@@ -323,10 +372,22 @@ private fun SettingsMainMenu(
                     SettingsMenuRow(
                         icon = Icons.Filled.Palette,
                         title = "Tampilan & Tema",
-                        subtitle = if (settings.dynamicColor) {
-                            "Latar Gelap • Warna Dinamis"
-                        } else {
-                            "Latar Gelap"
+                        subtitle = buildString {
+                            append(
+                                when (settings.themeMode) {
+                                    ThemeMode.LIGHT -> if (settings.dynamicColor) "Terang • Warna Dinamis" else "Terang"
+                                    ThemeMode.DARK -> if (settings.dynamicColor) "Gelap • Warna Dinamis" else "Gelap"
+                                    ThemeMode.GRADIENT -> "Gradient • ${settings.gradientPreset.label}"
+                                    ThemeMode.IMAGE -> if (settings.customBackgroundImagePath.isNotBlank()) {
+                                        "Gambar • Unggahan Perangkat"
+                                    } else {
+                                        "Gambar • Bawaan"
+                                    }
+                                }
+                            )
+                            if (settings.isFluentDesignActive) {
+                                append(" • Fluent")
+                            }
                         },
                         testTag = "submenu_appearance",
                         onClick = { onSelectSubMenu(SettingsSubMenu.APPEARANCE) },
@@ -457,12 +518,14 @@ private fun SubMenuHeader(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Kembali ke menu pengaturan",
+                tint = MaterialTheme.colorScheme.onBackground,
             )
         }
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
         )
     }
 }
@@ -493,7 +556,9 @@ private fun AccountSyncSubMenu(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
+                    border = fluentCardBorder(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -615,13 +680,43 @@ private fun AccountSyncSubMenu(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppearanceSubMenu(
     settings: AppSettings,
     onBack: () -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetGradientPreset: (GradientPreset) -> Unit,
+    onSaveCustomBackgroundImage: suspend (Uri) -> Boolean,
+    onClearCustomBackgroundImage: () -> Unit,
     onSetDynamicColor: (Boolean) -> Unit,
+    onSetFluentDesign: (ThemeMode, Boolean) -> Unit,
+    onNotify: (String) -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isUploadingImage by remember { mutableStateOf(false) }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+        onResult = { uri ->
+            if (uri != null) {
+                isUploadingImage = true
+                scope.launch {
+                    val saved = onSaveCustomBackgroundImage(uri)
+                    isUploadingImage = false
+                    onNotify(
+                        if (saved) {
+                            "Gambar latar berhasil dipasang."
+                        } else {
+                            "Gagal memuat gambar dari perangkat."
+                        }
+                    )
+                }
+            }
+        },
+    )
+
     Column(modifier = Modifier.fillMaxSize()) {
         SubMenuHeader(title = "Tampilan & Tema", onBack = onBack)
 
@@ -631,38 +726,379 @@ private fun AppearanceSubMenu(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                Text(
+                    text = "Pilih Tema Aplikasi",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = "Latar Gelap",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
+                        ThemeChoiceCard(
+                            mode = ThemeMode.LIGHT,
+                            selected = settings.themeMode == ThemeMode.LIGHT,
+                            settings = settings,
+                            onClick = { onSetThemeMode(ThemeMode.LIGHT) },
+                            modifier = Modifier.weight(1f),
                         )
-                        Text(
-                            text = "Seluruh halaman menggunakan latar gelap agar nyaman di mata.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ThemeChoiceCard(
+                            mode = ThemeMode.DARK,
+                            selected = settings.themeMode == ThemeMode.DARK,
+                            settings = settings,
+                            onClick = { onSetThemeMode(ThemeMode.DARK) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        ThemeChoiceCard(
+                            mode = ThemeMode.GRADIENT,
+                            selected = settings.themeMode == ThemeMode.GRADIENT,
+                            settings = settings,
+                            onClick = { onSetThemeMode(ThemeMode.GRADIENT) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        ThemeChoiceCard(
+                            mode = ThemeMode.IMAGE,
+                            selected = settings.themeMode == ThemeMode.IMAGE,
+                            settings = settings,
+                            onClick = { onSetThemeMode(ThemeMode.IMAGE) },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            item {
+                val activeMode = settings.themeMode
+                val isFluentForActive = settings.isFluentEnabledFor(activeMode)
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    border = fluentCardBorder(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSetFluentDesign(activeMode, !isFluentForActive) }
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .testTag("toggle_fluent_design"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = "Fluent Design System",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = if (isFluentForActive) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHigh
+                                        },
+                                    ) {
+                                        Text(
+                                            text = if (isFluentForActive) "Aktif" else "Nonaktif",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isFluentForActive) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "Tema diterapkan (${activeMode.label}): efek Acrylic & Mica, sudut presisi, dan garis tepi halus.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = isFluentForActive,
+                                onCheckedChange = { enabled -> onSetFluentDesign(activeMode, enabled) },
+                            )
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+
+                        Column(
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Pengaturan Fluent per Tema",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            val chipColors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                labelColor = MaterialTheme.colorScheme.onSurface,
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                ThemeMode.entries.forEach { mode ->
+                                    val enabledForMode = settings.isFluentEnabledFor(mode)
+                                    FilterChip(
+                                        selected = enabledForMode,
+                                        onClick = { onSetFluentDesign(mode, !enabledForMode) },
+                                        colors = chipColors,
+                                        label = {
+                                            Text(
+                                                text = if (enabledForMode) "${mode.label}: Aktif" else "${mode.label}: Nonaktif",
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("fluent_theme_chip_${mode.name.lowercase()}"),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (settings.themeMode == ThemeMode.GRADIENT) {
                 item {
                     Card(
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
+                        border = fluentCardBorder(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = "Pilihan Warna Gradient",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                GradientPreset.entries.forEach { preset ->
+                                    val selected = settings.gradientPreset == preset
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(
+                                            width = if (selected) 2.dp else 1.dp,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outlineVariant
+                                            },
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable { onSetGradientPreset(preset) }
+                                            .testTag("gradient_preset_${preset.name.lowercase()}"),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        colors = gradientColorsFor(preset),
+                                                        start = Offset.Zero,
+                                                        end = Offset(240f, 160f),
+                                                    )
+                                                )
+                                                .padding(horizontal = 10.dp, vertical = 14.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = preset.label,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                color = Color.White,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                val customFile = settings.customBackgroundImagePath
+                    .takeIf { it.isNotBlank() }
+                    ?.let { File(it) }
+                    ?.takeIf { it.exists() }
+                val isInspection = LocalInspectionMode.current
+                val previewPainter = if (isInspection) painterResource(R.drawable.img_theme_bg) else null
+                val imageModel = if (customFile != null) {
+                    ImageRequest.Builder(context)
+                        .data(customFile)
+                        .setParameter("bg_version", settings.customBackgroundVersion)
+                        .crossfade(true)
+                        .build()
+                } else {
+                    R.drawable.img_theme_bg
+                }
+
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    border = fluentCardBorder(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            AsyncImage(
+                                model = imageModel,
+                                contentDescription = "Pratinjau gambar latar tema",
+                                placeholder = previewPainter,
+                                error = painterResource(R.drawable.img_theme_bg),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(60.dp)
+                                    .clip(RoundedCornerShape(14.dp)),
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = "Latar Gambar",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = if (customFile != null) {
+                                        "Menggunakan gambar unggahan dari perangkat"
+                                    } else {
+                                        "Menggunakan gambar bawaan aplikasi"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            enabled = !isUploadingImage,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("upload_theme_image_button"),
+                        ) {
+                            if (isUploadingImage) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Memasang Gambar...")
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.PhotoLibrary,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Unggah Gambar dari Perangkat")
+                            }
+                        }
+
+                        if (customFile != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    onClearCustomBackgroundImage()
+                                    onNotify("Latar dikembalikan ke gambar bawaan.")
+                                },
+                                enabled = !isUploadingImage,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("reset_theme_image_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.RestartAlt,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Gunakan Gambar Bawaan")
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                (settings.themeMode == ThemeMode.LIGHT || settings.themeMode == ThemeMode.DARK)
+            ) {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        border = fluentCardBorder(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -697,6 +1133,249 @@ private fun AppearanceSubMenu(
     }
 }
 
+@Composable
+private fun ThemeChoiceCard(
+    mode: ThemeMode,
+    selected: Boolean,
+    settings: AppSettings,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val isInspection = LocalInspectionMode.current
+    val icon = when (mode) {
+        ThemeMode.LIGHT -> Icons.Filled.LightMode
+        ThemeMode.DARK -> Icons.Filled.DarkMode
+        ThemeMode.GRADIENT -> Icons.Filled.Gradient
+        ThemeMode.IMAGE -> Icons.Filled.Image
+    }
+
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
+            contentColor = if (selected) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        ),
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            },
+        ),
+        modifier = modifier
+            .heightIn(min = 112.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .testTag("theme_option_${mode.name.lowercase()}"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            ) {
+                when (mode) {
+                    ThemeMode.LIGHT -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(WarmBackground)
+                                .padding(8.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(ForestPrimary),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(10.dp)
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(WarmSurfaceContainer),
+                                )
+                            }
+                        }
+                    }
+
+                    ThemeMode.DARK -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(DarkBackground)
+                                .padding(8.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(DarkMintPrimary),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(10.dp)
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(DarkSurfaceContainerHigh),
+                                )
+                            }
+                        }
+                    }
+
+                    ThemeMode.GRADIENT -> {
+                        val baseColors = gradientColorsFor(settings.gradientPreset)
+                        val glowColor = gradientGlowColorFor(settings.gradientPreset)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = baseColors,
+                                        start = Offset.Zero,
+                                        end = Offset(320f, 160f),
+                                    )
+                                )
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(glowColor.copy(alpha = 0.35f), Color.Transparent),
+                                        center = Offset(240f, 30f),
+                                        radius = 180f,
+                                    )
+                                ),
+                        )
+                    }
+
+                    ThemeMode.IMAGE -> {
+                        val customFile = settings.customBackgroundImagePath
+                            .takeIf { it.isNotBlank() }
+                            ?.let { File(it) }
+                            ?.takeIf { it.exists() }
+                        val previewPainter = if (isInspection) painterResource(R.drawable.img_theme_bg) else null
+                        val imageModel = if (customFile != null) {
+                            ImageRequest.Builder(context)
+                                .data(customFile)
+                                .setParameter("bg_version", settings.customBackgroundVersion)
+                                .crossfade(true)
+                                .build()
+                        } else {
+                            R.drawable.img_theme_bg
+                        }
+                        AsyncImage(
+                            model = imageModel,
+                            contentDescription = null,
+                            placeholder = previewPainter,
+                            error = painterResource(R.drawable.img_theme_bg),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+
+                if (settings.isFluentEnabledFor(mode)) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp),
+                    ) {
+                        Text(
+                            text = "Fluent",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+
+                if (selected) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xD90A120E),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .size(22.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = "Terpilih",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(18.dp),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = mode.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                    Text(
+                        text = mode.description,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.92f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 2,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SackUnitSubMenu(
@@ -722,7 +1401,9 @@ private fun SackUnitSubMenu(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
+                    border = fluentCardBorder(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -759,7 +1440,9 @@ private fun SackUnitSubMenu(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
+                    border = fluentCardBorder(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -776,6 +1459,12 @@ private fun SackUnitSubMenu(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        val chipColors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            labelColor = MaterialTheme.colorScheme.onSurface,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -784,6 +1473,7 @@ private fun SackUnitSubMenu(
                                 FilterChip(
                                     selected = settings.sackWeightKg == kg,
                                     onClick = { onSetSackWeightKg(kg) },
+                                    colors = chipColors,
                                     label = { Text("$kg kg") },
                                     modifier = Modifier.testTag("sack_weight_${kg}kg"),
                                 )
@@ -791,6 +1481,7 @@ private fun SackUnitSubMenu(
                             FilterChip(
                                 selected = isCustomWeight,
                                 onClick = { showCustomDialog = true },
+                                colors = chipColors,
                                 label = {
                                     Text(
                                         if (isCustomWeight) {
@@ -812,11 +1503,17 @@ private fun SackUnitSubMenu(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (settings.useSackUnit) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                            MaterialTheme.colorScheme.primaryContainer
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerLow
                         },
+                        contentColor = if (settings.useSackUnit) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                     ),
+                    border = fluentCardBorder(selected = settings.useSackUnit),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -840,7 +1537,11 @@ private fun SackUnitSubMenu(
                         Text(
                             text = "10 sak = ${formatTotalWeightKg(10L, settings.sackWeightKg)} • 100 sak = ${formatTotalWeightKg(100L, settings.sackWeightKg)}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (settings.useSackUnit) {
+                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.92f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
                     }
                 }
@@ -856,6 +1557,9 @@ private fun SackUnitSubMenu(
 
         AlertDialog(
             onDismissRequest = { showCustomDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Berat Sak Kustom") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -934,7 +1638,9 @@ private fun InventoryPrefsSubMenu(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
+                    border = fluentCardBorder(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -951,6 +1657,12 @@ private fun InventoryPrefsSubMenu(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        val chipColors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            labelColor = MaterialTheme.colorScheme.onSurface,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -959,6 +1671,7 @@ private fun InventoryPrefsSubMenu(
                                 FilterChip(
                                     selected = settings.defaultMinStock == preset,
                                     onClick = { onSetDefaultMinStock(preset) },
+                                    colors = chipColors,
                                     label = { Text(preset.toString()) },
                                 )
                             }
@@ -972,7 +1685,9 @@ private fun InventoryPrefsSubMenu(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
+                    border = fluentCardBorder(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
@@ -1097,7 +1812,9 @@ private fun DataExportSubMenu(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
+                    border = fluentCardBorder(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -1188,6 +1905,9 @@ private fun DataExportSubMenu(
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Kosongkan Data Lokal?") },
             text = {
                 Text("Semua barang dan riwayat mutasi yang tersimpan di mode offline lokal akan dihapus permanen.")
@@ -1230,7 +1950,9 @@ private fun AboutSubMenu(onBack: () -> Unit) {
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
+                    border = fluentCardBorder(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -1283,6 +2005,138 @@ private fun AboutSubMenu(onBack: () -> Unit) {
                     }
                 }
             }
+
+            item {
+                PoweredByCard()
+            }
+        }
+    }
+}
+
+@Composable
+private fun PoweredByCard() {
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        border = fluentCardBorder(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("about_powered_by_section"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                HorizontalDivider(
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+                Text(
+                    text = "Powered by",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                HorizontalDivider(
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PoweredByLogoTile(
+                        logoRes = R.drawable.img_logo_aistudio,
+                        name = "Google AI Studio",
+                        modifier = Modifier.weight(1f),
+                    )
+                    PoweredByLogoTile(
+                        logoRes = R.drawable.img_logo_android_studio,
+                        name = "Android Studio",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PoweredByLogoTile(
+                        logoRes = R.drawable.img_logo_github,
+                        name = "GitHub",
+                        modifier = Modifier.weight(1f),
+                    )
+                    PoweredByLogoTile(
+                        logoRes = R.drawable.img_logo_ai,
+                        name = "AI",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PoweredByLogoTile(
+    logoRes: Int,
+    name: String,
+    modifier: Modifier = Modifier,
+) {
+    val isInspection = LocalInspectionMode.current
+    val previewPainter = if (isInspection) painterResource(id = logoRes) else null
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = fluentCardBorder() ?: BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        ),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AsyncImage(
+                model = logoRes,
+                contentDescription = "Logo $name",
+                placeholder = previewPainter,
+                error = previewPainter,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(72.dp),
+            )
+            Text(
+                text = name,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

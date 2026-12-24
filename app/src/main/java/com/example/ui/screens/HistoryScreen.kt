@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.Image
+import com.example.ui.theme.fluentCardBorder
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +62,14 @@ fun HistoryScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
+        val chipColors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            labelColor = MaterialTheme.colorScheme.onSurface,
+            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -70,12 +80,24 @@ fun HistoryScreen(
             FilterChip(
                 selected = selectedFilter == null,
                 onClick = { onSelectFilter(null) },
+                colors = chipColors,
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selectedFilter == null,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
                 label = { Text("Semua") },
             )
             MovementType.entries.forEach { type ->
                 FilterChip(
                     selected = selectedFilter == type,
                     onClick = { onSelectFilter(if (selectedFilter == type) null else type) },
+                    colors = chipColors,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = selectedFilter == type,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    ),
                     label = { Text(type.label) },
                 )
             }
@@ -123,6 +145,7 @@ fun HistoryScreen(
                             Text(
                                 text = stringResource(R.string.empty_history_title),
                                 style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 textAlign = TextAlign.Center,
                             )
                             Text(
@@ -193,7 +216,9 @@ private fun HistoryMovementCard(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
+        border = fluentCardBorder(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

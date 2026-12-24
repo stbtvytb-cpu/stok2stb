@@ -105,6 +105,7 @@ fun ItemFormSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             modifier = Modifier
@@ -344,6 +345,9 @@ fun StockAdjustDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = {
             Column {
                 Text(
@@ -427,6 +431,11 @@ fun StockAdjustDialog(
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerLow
                     },
+                    contentColor = if (projectedQty < 0) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -451,7 +460,7 @@ fun StockAdjustDialog(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (projectedQty < 0) {
-                                MaterialTheme.colorScheme.error
+                                MaterialTheme.colorScheme.onErrorContainer
                             } else {
                                 MaterialTheme.colorScheme.primary
                             },
@@ -584,6 +593,9 @@ fun ManualRawRemainingStockDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -683,6 +695,11 @@ fun ManualRawRemainingStockDialog(
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerLow
                     },
+                    contentColor = if (isExceedingCurrent) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -696,7 +713,11 @@ fun ManualRawRemainingStockDialog(
                             Text(
                                 text = "Sisa Stok Baru",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isExceedingCurrent) {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                             )
                             Text(
                                 text = if (remainingTotalKg != null) {
@@ -715,7 +736,11 @@ fun ManualRawRemainingStockDialog(
                             Text(
                                 text = "Otomatis Terpakai",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isExceedingCurrent) {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                             )
                             Text(
                                 text = when {
@@ -726,7 +751,7 @@ fun ManualRawRemainingStockDialog(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isExceedingCurrent) {
-                                    MaterialTheme.colorScheme.error
+                                    MaterialTheme.colorScheme.onErrorContainer
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 },
@@ -752,7 +777,8 @@ fun ManualRawRemainingStockDialog(
                 if (latestRemainingMovement != null && lastUsedKg != null) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
@@ -892,6 +918,7 @@ fun ItemDetailSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             modifier = Modifier
@@ -1120,6 +1147,9 @@ fun ItemDetailSheet(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Hapus Barang?") },
             text = {
                 Text("Barang \"${item.name}\" akan dihapus permanen dari katalog stok Anda.")

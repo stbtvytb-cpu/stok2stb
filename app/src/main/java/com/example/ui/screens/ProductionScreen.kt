@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.clickable
+import com.example.ui.theme.fluentCardBorder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -116,6 +117,7 @@ fun ProductionScreen(
                             text = "Bahan Jadi",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.testTag("production_header_card"),
                         )
                         if (finishedItems.isNotEmpty()) {
@@ -138,6 +140,7 @@ fun ProductionScreen(
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("production_calculated_stock_card"),
@@ -185,7 +188,9 @@ fun ProductionScreen(
                             shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
+                            border = fluentCardBorder(),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
@@ -264,7 +269,7 @@ fun ProductionScreen(
                         Text(
                             text = "Daftar Bahan Jadi",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.padding(top = 4.dp, start = 4.dp),
                         )
                     }
@@ -274,7 +279,9 @@ fun ProductionScreen(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
+                            border = fluentCardBorder(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onOpenItemDetail(item) },
