@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import com.example.ui.theme.fluentCardBorder
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +55,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -61,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.StockItem
 import com.example.data.StockMovement
@@ -384,24 +389,49 @@ private fun CatalogStockHeaderCard(
     val sakText = formatStockDisplay(totalSacks, totalExtraKg, useSackUnit = true)
     val totalWeightText = formatTotalWeightKg(totalSacks, sackWeightKg, totalExtraKg)
 
+    val cardShape = RoundedCornerShape(20.dp)
+    val previewPainter = if (LocalInspectionMode.current) {
+        painterResource(id = R.drawable.img_stock_card_bg)
+    } else {
+        null
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.86f),
-                    )
-                )
+            .clip(cardShape)
+            .border(
+                border = fluentCardBorder() ?: BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                shape = cardShape,
             )
-            .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("catalog_stock_header_card"),
     ) {
+        AsyncImage(
+            model = R.drawable.img_stock_card_bg,
+            contentDescription = null,
+            placeholder = previewPainter,
+            error = previewPainter,
+            contentScale = ContentScale.Crop,
+            alpha = 0.46f,
+            modifier = Modifier.matchParentSize(),
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF081220).copy(alpha = 0.44f),
+                            Color(0xFF081220).copy(alpha = 0.56f),
+                        )
+                    )
+                ),
+        )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -412,14 +442,14 @@ private fun CatalogStockHeaderCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f),
+                    color = Color.White.copy(alpha = 0.18f),
                     modifier = Modifier.size(42.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Filled.Scale,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
+                            tint = Color.White,
                             modifier = Modifier.size(22.dp),
                         )
                     }
@@ -432,14 +462,14 @@ private fun CatalogStockHeaderCard(
                         text = formatStockHeaderTitle(items),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = Color.White,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "${items.size} jenis • 1 sak = $sackWeightKg kg",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.95f),
+                        color = Color.White.copy(alpha = 0.92f),
                     )
                 }
             }
@@ -449,13 +479,13 @@ private fun CatalogStockHeaderCard(
                     text = sakText,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = Color.White,
                 )
                 Text(
                     text = totalWeightText,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
+                    color = Color.White.copy(alpha = 0.92f),
                 )
             }
         }

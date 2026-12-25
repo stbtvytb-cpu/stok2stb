@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import com.example.ui.theme.fluentCardBorder
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +55,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -60,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.MovementType
 import com.example.data.RawMaterialUsageToday
@@ -281,33 +285,59 @@ private fun WelcomeSummaryBanner(
     }
     val totalWeightText = formatTotalWeightKg(summary.totalUnits, sackWeightKg, summary.totalExtraKg)
 
+    val cardShape = RoundedCornerShape(24.dp)
+    val previewPainter = if (LocalInspectionMode.current) {
+        painterResource(id = R.drawable.img_stock_card_bg)
+    } else {
+        null
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.84f),
-                    )
-                )
+            .clip(cardShape)
+            .border(
+                border = fluentCardBorder() ?: BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                shape = cardShape,
             )
-            .padding(20.dp)
             .testTag("dashboard_stock_header_card"),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AsyncImage(
+            model = R.drawable.img_stock_card_bg,
+            contentDescription = null,
+            placeholder = previewPainter,
+            error = previewPainter,
+            contentScale = ContentScale.Crop,
+            alpha = 0.46f,
+            modifier = Modifier.matchParentSize(),
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF081220).copy(alpha = 0.44f),
+                            Color(0xFF081220).copy(alpha = 0.56f),
+                        )
+                    )
+                ),
+        )
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Text(
                 text = "Halo, $firstName",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
+                color = Color.White.copy(alpha = 0.92f),
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = formatStockHeaderTitle(items),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.95f),
+                    color = Color.White.copy(alpha = 0.92f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -319,18 +349,18 @@ private fun WelcomeSummaryBanner(
                         text = "$sakLabel$extraKgLabel",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = Color.White,
                     )
                 }
                 Text(
                     text = "Total Berat: $totalWeightText",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = Color.White,
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.28f))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.28f))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -340,7 +370,7 @@ private fun WelcomeSummaryBanner(
                 Text(
                     text = "Nilai Aset: ${formatRupiah(summary.totalValue)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
+                    color = Color.White.copy(alpha = 0.94f),
                 )
                 Text(
                     text = if (alertCount > 0) {
@@ -349,7 +379,7 @@ private fun WelcomeSummaryBanner(
                         "${summary.totalProducts} jenis barang"
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
+                    color = Color.White.copy(alpha = 0.94f),
                 )
             }
         }

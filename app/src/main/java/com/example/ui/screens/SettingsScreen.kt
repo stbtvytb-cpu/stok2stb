@@ -2021,7 +2021,6 @@ private fun PoweredByCard() {
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        border = fluentCardBorder(),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("about_powered_by_section"),
@@ -2030,7 +2029,7 @@ private fun PoweredByCard() {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
@@ -2057,7 +2056,7 @@ private fun PoweredByCard() {
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2103,41 +2102,28 @@ private fun PoweredByLogoTile(
     val isInspection = LocalInspectionMode.current
     val previewPainter = if (isInspection) painterResource(id = logoRes) else null
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = fluentCardBorder() ?: BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-        ),
-        modifier = modifier,
+    Column(
+        modifier = modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            AsyncImage(
-                model = logoRes,
-                contentDescription = "Logo $name",
-                placeholder = previewPainter,
-                error = previewPainter,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(72.dp),
-            )
-            Text(
-                text = name,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        AsyncImage(
+            model = logoRes,
+            contentDescription = "Logo $name",
+            placeholder = previewPainter,
+            error = previewPainter,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(72.dp),
+        )
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
