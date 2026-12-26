@@ -24,24 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Factory
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.WifiOff
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Factory
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.PointOfSale
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -72,16 +56,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import android.net.Uri
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,15 +99,14 @@ import com.google.firebase.auth.FirebaseUser
 
 enum class AppTab(
     val labelRes: Int,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
+    @DrawableRes val iconRes: Int,
     val testTag: String,
 ) {
-    DASHBOARD(R.string.nav_dashboard, Icons.Filled.Dashboard, Icons.Outlined.Dashboard, "tab_dashboard"),
-    CATALOG(R.string.nav_catalog, Icons.Filled.Inventory2, Icons.Outlined.Inventory2, "tab_catalog"),
-    PRODUCTION(R.string.nav_production, Icons.Filled.Factory, Icons.Outlined.Factory, "tab_production"),
-    SALES(R.string.nav_sales, Icons.Filled.PointOfSale, Icons.Outlined.PointOfSale, "tab_sales"),
-    HISTORY(R.string.nav_history, Icons.Filled.History, Icons.Outlined.History, "tab_history"),
+    DASHBOARD(R.string.nav_dashboard, R.drawable.ic_flat_dashboard, "tab_dashboard"),
+    CATALOG(R.string.nav_catalog, R.drawable.ic_flat_catalog, "tab_catalog"),
+    PRODUCTION(R.string.nav_production, R.drawable.ic_flat_production, "tab_production"),
+    SALES(R.string.nav_sales, R.drawable.ic_flat_sales, "tab_sales"),
+    HISTORY(R.string.nav_history, R.drawable.ic_flat_history, "tab_history"),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -170,10 +157,11 @@ fun StokKuApp(
     val localPendingSyncCount by viewModel.localPendingSyncCount.collectAsStateWithLifecycle()
     val isSyncingLocal by viewModel.isSyncingLocal.collectAsStateWithLifecycle()
 
-    var currentTab by remember { mutableStateOf(AppTab.DASHBOARD) }
-    var showProfile by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
-    var settingsSubMenu by remember { mutableStateOf(SettingsSubMenu.MAIN) }
+    var currentTab by rememberSaveable { mutableStateOf(AppTab.DASHBOARD) }
+    var showProfile by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showCalendar by rememberSaveable { mutableStateOf(false) }
+    var settingsSubMenu by rememberSaveable { mutableStateOf(SettingsSubMenu.MAIN) }
     var showCreateForm by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<StockItem?>(null) }
     var selectedItemId by remember { mutableStateOf<String?>(null) }
@@ -181,6 +169,11 @@ fun StokKuApp(
     var showSignOutDialog by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val currentDayKey = rememberCurrentDayKey()
+
+    LaunchedEffect(currentDayKey) {
+        viewModel.onActiveDayChanged(currentDayKey)
+    }
 
     LaunchedEffect(settings.sackWeightKg) {
         viewModel.updateSackWeightKg(settings.sackWeightKg)
@@ -196,11 +189,15 @@ fun StokKuApp(
         showProfile = false
     }
 
-    BackHandler(enabled = !showProfile && showSettings && settingsSubMenu == SettingsSubMenu.MAIN) {
+    BackHandler(enabled = !showProfile && !showSettings && showCalendar) {
+        showCalendar = false
+    }
+
+    BackHandler(enabled = !showProfile && !showCalendar && showSettings && settingsSubMenu == SettingsSubMenu.MAIN) {
         showSettings = false
     }
 
-    BackHandler(enabled = !showProfile && !showSettings && currentTab != AppTab.DASHBOARD) {
+    BackHandler(enabled = !showProfile && !showSettings && !showCalendar && currentTab != AppTab.DASHBOARD) {
         currentTab = AppTab.DASHBOARD
     }
 
@@ -208,6 +205,7 @@ fun StokKuApp(
     val selectedItem = selectedItemId?.let { id -> allItems.firstOrNull { it.id == id } }
     val hasRichBackdrop = settings.themeMode == ThemeMode.GRADIENT || settings.themeMode == ThemeMode.IMAGE
     val isFluent = LocalFluentDesignEnabled.current
+    val isFullCalendarOpen = !showProfile && !showSettings && showCalendar
 
     ThemeBackdropBox(settings = settings, modifier = modifier) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -223,79 +221,72 @@ fun StokKuApp(
                 contentColor = MaterialTheme.colorScheme.onBackground,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = if (hasRichBackdrop) {
-                                Color.Transparent
-                            } else {
-                                MaterialTheme.colorScheme.background
-                            },
-                            titleContentColor = MaterialTheme.colorScheme.onBackground,
-                            actionIconContentColor = MaterialTheme.colorScheme.onBackground,
-                        ),
-                    title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(34.dp),
+                    if (!isFullCalendarOpen) {
+                        TopAppBar(
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = if (hasRichBackdrop) {
+                                    Color.Transparent
+                                } else {
+                                    MaterialTheme.colorScheme.background
+                                },
+                                titleContentColor = MaterialTheme.colorScheme.onBackground,
+                                actionIconContentColor = MaterialTheme.colorScheme.onBackground,
+                            ),
+                        title = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_flat_brand_box),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.app_name),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                ConnectionPill(
+                                    isLocalOfflineMode = isLocalOfflineMode,
+                                    isOnline = isOnline,
+                                    pendingWrites = pendingWritesCount,
+                                )
+                            }
+                        },
+                        actions = {
+                            if (isLocalOfflineMode) {
+                                TextButton(
+                                    onClick = onSwitchToCloudSignIn,
+                                    modifier = Modifier.testTag("switch_to_cloud_button"),
+                                ) {
                                     Icon(
-                                        imageVector = Icons.Filled.Inventory2,
+                                        imageVector = Icons.Filled.CloudUpload,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimary,
                                         modifier = Modifier.size(18.dp),
                                     )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Cloud")
                                 }
                             }
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            ConnectionPill(
-                                isLocalOfflineMode = isLocalOfflineMode,
-                                isOnline = isOnline,
-                                pendingWrites = pendingWritesCount,
-                            )
-                        }
-                    },
-                    actions = {
-                        if (isLocalOfflineMode) {
-                            TextButton(
-                                onClick = onSwitchToCloudSignIn,
-                                modifier = Modifier.testTag("switch_to_cloud_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.CloudUpload,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text("Cloud")
+
+                            val photoUrl = if (!isLocalOfflineMode) user?.photoUrl?.toString() else null
+                            val effectiveName = settings.ownerName.ifBlank {
+                                user?.displayName ?: user?.email.orEmpty()
                             }
-                        }
+                            val initials = effectiveName
+                                .trim()
+                                .take(1)
+                                .uppercase()
 
-                        val photoUrl = if (!isLocalOfflineMode) user?.photoUrl?.toString() else null
-                        val effectiveName = settings.ownerName.ifBlank {
-                            user?.displayName ?: user?.email.orEmpty()
-                        }
-                        val initials = effectiveName
-                            .trim()
-                            .take(1)
-                            .uppercase()
-
-                        IconButton(
-                            onClick = {
-                                showSettings = false
-                                showProfile = !showProfile
-                            },
-                            modifier = Modifier.testTag("tab_profile"),
-                        ) {
+                            IconButton(
+                                onClick = {
+                                    showSettings = false
+                                    showCalendar = false
+                                    showProfile = !showProfile
+                                },
+                                modifier = Modifier.testTag("tab_profile"),
+                            ) {
                             if (photoUrl != null) {
                                 Surface(
                                     shape = CircleShape,
@@ -357,6 +348,7 @@ fun StokKuApp(
                         IconButton(
                             onClick = {
                                 showProfile = false
+                                showCalendar = false
                                 if (showSettings) {
                                     showSettings = false
                                     settingsSubMenu = SettingsSubMenu.MAIN
@@ -368,20 +360,20 @@ fun StokKuApp(
                             modifier = Modifier.testTag("tab_settings"),
                         ) {
                             Icon(
-                                imageVector = if (showSettings) Icons.Filled.Settings else Icons.Outlined.Settings,
+                                painter = painterResource(id = R.drawable.ic_flat_settings),
                                 contentDescription = stringResource(R.string.nav_settings),
-                                tint = if (showSettings) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
+                                tint = Color.Unspecified,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .alpha(if (showSettings) 1f else 0.85f),
                             )
                         }
                     },
-                )
-            },
+                    )
+                    }
+                },
             bottomBar = {
-                if (!useRail) {
+                if (!useRail && !isFullCalendarOpen) {
                     Column {
                         if (isFluent) {
                             HorizontalDivider(
@@ -407,19 +399,24 @@ fun StokKuApp(
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         AppTab.entries.forEach { tab ->
-                            val selected = !showProfile && !showSettings && currentTab == tab
+                            val selected = !showProfile && !showSettings && !showCalendar && currentTab == tab
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = {
                                     showProfile = false
                                     showSettings = false
+                                    showCalendar = false
                                     currentTab = tab
                                 },
                                 colors = navBarColors,
                                 icon = {
                                     Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        painter = painterResource(id = tab.iconRes),
                                         contentDescription = stringResource(tab.labelRes),
+                                        tint = Color.Unspecified,
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .alpha(if (selected) 1f else 0.72f),
                                     )
                                 },
                                 label = {
@@ -437,7 +434,7 @@ fun StokKuApp(
                 }
             },
             floatingActionButton = {
-                if (!showProfile && !showSettings && (currentTab == AppTab.DASHBOARD || currentTab == AppTab.CATALOG)) {
+                if (!showProfile && !showSettings && !showCalendar && (currentTab == AppTab.DASHBOARD || currentTab == AppTab.CATALOG)) {
                     ExtendedFloatingActionButton(
                         onClick = { showCreateForm = true },
                         icon = { Icon(Icons.Filled.Add, contentDescription = null) },
@@ -454,7 +451,7 @@ fun StokKuApp(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-                if (useRail) {
+                if (useRail && !isFullCalendarOpen) {
                     NavigationRail(
                         containerColor = if (hasRichBackdrop) {
                             MaterialTheme.colorScheme.surfaceContainerLow.copy(
@@ -474,19 +471,24 @@ fun StokKuApp(
                         )
                         Spacer(Modifier.weight(0.15f))
                         AppTab.entries.forEach { tab ->
-                            val selected = !showProfile && !showSettings && currentTab == tab
+                            val selected = !showProfile && !showSettings && !showCalendar && currentTab == tab
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = {
                                     showProfile = false
                                     showSettings = false
+                                    showCalendar = false
                                     currentTab = tab
                                 },
                                 colors = navRailColors,
                                 icon = {
                                     Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        painter = painterResource(id = tab.iconRes),
                                         contentDescription = stringResource(tab.labelRes),
+                                        tint = Color.Unspecified,
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .alpha(if (selected) 1f else 0.72f),
                                     )
                                 },
                                 label = {
@@ -581,6 +583,14 @@ fun StokKuApp(
                                     onClearLocalOfflineData = viewModel::clearLocalOfflineData,
                                     onNotify = viewModel::showMessage,
                                 )
+                            } else if (showCalendar) {
+                                CalendarScreen(
+                                    movements = (movementsState as? UiState.Success)?.data.orEmpty(),
+                                    sales = (salesState as? UiState.Success)?.data.orEmpty(),
+                                    expenses = (expensesState as? UiState.Success)?.data.orEmpty(),
+                                    useSackUnit = settings.useSackUnit,
+                                    onBack = { showCalendar = false },
+                                )
                             } else {
                                 when (currentTab) {
                                     AppTab.DASHBOARD -> DashboardScreen(
@@ -593,6 +603,8 @@ fun StokKuApp(
                                         },
                                         itemsState = itemsState,
                                         movementsState = movementsState,
+                                        salesState = salesState,
+                                        expensesState = expensesState,
                                         summary = summary,
                                         onAddNewItem = { showCreateForm = true },
                                         onOpenCatalogLowStock = {
@@ -610,6 +622,7 @@ fun StokKuApp(
                                         isSaving = isMutating,
                                         onUpdateRawRemainingStock = viewModel::updateRawRemainingStock,
                                         onResetRawRemainingStock = viewModel::resetRawRemainingStock,
+                                        onOpenCalendar = { showCalendar = true },
                                     )
                                     AppTab.CATALOG -> CatalogScreen(
                                         itemsState = itemsState,
@@ -634,6 +647,7 @@ fun StokKuApp(
                                         movementsState = movementsState,
                                         onUpdateRawRemainingStock = viewModel::updateRawRemainingStock,
                                         onResetRawRemainingStock = viewModel::resetRawRemainingStock,
+                                        onOpenCalendar = { showCalendar = true },
                                     )
                                     AppTab.PRODUCTION -> ProductionScreen(
                                         itemsState = itemsState,
@@ -705,6 +719,7 @@ fun StokKuApp(
                                         onSelectFilter = viewModel::selectMovementFilter,
                                         onDeleteMovement = viewModel::deleteMovement,
                                         useSackUnit = settings.useSackUnit,
+                                        onOpenCalendar = { showCalendar = true },
                                     )
                                 }
                             }
@@ -838,28 +853,28 @@ private fun ConnectionPill(
     isOnline: Boolean,
     pendingWrites: Int,
 ) {
-    val (label, icon, container, content) = when {
+    val (label, iconRes, container, content) = when {
         isLocalOfflineMode -> Quad(
             "Lokal",
-            Icons.Filled.WifiOff,
+            R.drawable.ic_flat_cloud_off,
             MaterialTheme.colorScheme.surfaceContainerHigh,
             MaterialTheme.colorScheme.onSurfaceVariant,
         )
         !isOnline -> Quad(
             "Offline",
-            Icons.Filled.CloudOff,
+            R.drawable.ic_flat_cloud_off,
             MaterialTheme.colorScheme.secondaryContainer,
             MaterialTheme.colorScheme.onSecondaryContainer,
         )
         pendingWrites > 0 -> Quad(
             "Sinkron",
-            Icons.Filled.CloudSync,
+            R.drawable.ic_flat_cloud_sync,
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.onPrimaryContainer,
         )
         else -> Quad(
             "Online",
-            Icons.Filled.CloudDone,
+            R.drawable.ic_flat_cloud_sync,
             MaterialTheme.colorScheme.tertiaryContainer,
             MaterialTheme.colorScheme.onTertiaryContainer,
         )
@@ -872,13 +887,13 @@ private fun ConnectionPill(
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(id = iconRes),
                 contentDescription = label,
-                tint = content,
-                modifier = Modifier.size(13.dp),
+                tint = Color.Unspecified,
+                modifier = Modifier.size(14.dp),
             )
             Text(
                 text = label,
@@ -917,10 +932,10 @@ private fun OfflineAndSyncBanner(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.CloudOff,
+                            painter = painterResource(id = R.drawable.ic_flat_cloud_off),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(18.dp),
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(20.dp),
                         )
                         val text = if (pendingWritesCount > 0) {
                             "Sedang Offline • $pendingWritesCount perubahan menunggu sinkronisasi otomatis"
@@ -946,10 +961,10 @@ private fun OfflineAndSyncBanner(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.CloudSync,
+                            painter = painterResource(id = R.drawable.ic_flat_cloud_sync),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(18.dp),
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(20.dp),
                         )
                         Text(
                             text = "Menyinkronkan $pendingWritesCount perubahan ke cloud...",
@@ -972,9 +987,9 @@ private fun OfflineAndSyncBanner(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.CloudUpload,
+                            painter = painterResource(id = R.drawable.ic_flat_cloud_sync),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                            tint = Color.Unspecified,
                             modifier = Modifier.size(20.dp),
                         )
                         Text(

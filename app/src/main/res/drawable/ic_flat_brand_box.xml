@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Top face -->
+    <path
+        android:fillColor="#FFD166"
+        android:pathData="M12,2L21,6.5L12,11L3,6.5Z" />
+    <!-- Left face -->
+    <path
+        android:fillColor="#F4A261"
+        android:pathData="M3,6.5L12,11V21.5L3,17Z" />
+    <!-- Right face -->
+    <path
+        android:fillColor="#E76F51"
+        android:pathData="M21,6.5L12,11V21.5L21,17Z" />
+    <!-- Tape accent -->
+    <path
+        android:fillColor="#2A9D8F"
+        android:pathData="M7.5,4.25L16.5,8.75L14.8,9.6L5.8,5.1Z" />
+    <path
+        android:fillColor="#264653"
+        android:pathData="M14.8,9.6L16.5,8.75V13.2L14.8,14.05Z" />
+</vector>

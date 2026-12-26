@@ -7,11 +7,13 @@ import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
+import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestoreSettings
 import com.google.firebase.firestore.persistentCacheSettings
 import com.google.firebase.firestore.snapshots
@@ -1281,6 +1283,90 @@ class InventoryRepository(
         }
     }
 
+    override suspend fun clearTransactionsOutsideDay(
+        userId: String,
+        dayStartMillis: Long,
+        nextDayStartMillis: Long,
+        staleMovementIds: Set<String>,
+        staleSaleIds: Set<String>,
+        staleExpenseIds: Set<String>,
+    ): Result<Int> {
+        var currentPath = "users/$userId/movements"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Sesi pengguna berubah; pembersihan transaksi dibatalkan." }
+            val userDoc = db.collection("users").document(uid)
+            val targets = listOf(
+                Triple(userDoc.collection("movements"), "users/$uid/movements", staleMovementIds),
+                Triple(userDoc.collection("sales"), "users/$uid/sales", staleSaleIds),
+                Triple(userDoc.collection("expenses"), "users/$uid/expenses", staleExpenseIds),
+            )
+            var deletedCount = 0
+            for ((collection, colPath, hintedIds) in targets) {
+                currentPath = colPath
+                val docIdsToDelete = collectStaleDocIds(
+                    collection = collection,
+                    dayStartMillis = dayStartMillis,
+                    nextDayStartMillis = nextDayStartMillis,
+                    hintedStaleIds = hintedIds,
+                )
+                docIdsToDelete.chunked(400).forEach { chunk ->
+                    val batch = db.batch()
+                    chunk.forEach { docId ->
+                        batch.delete(collection.document(docId))
+                    }
+                    awaitOrEnqueue(batch.commit(), OperationType.DELETE, colPath)
+                    deletedCount += chunk.size
+                }
+            }
+            Result.success(deletedCount)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, currentPath)
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun collectStaleDocIds(
+        collection: CollectionReference,
+        dayStartMillis: Long,
+        nextDayStartMillis: Long,
+        hintedStaleIds: Set<String>,
+    ): List<String> {
+        val snapshot = try {
+            val isOnline = networkMonitor?.isCurrentlyOnline() ?: true
+            if (isOnline) {
+                withTimeoutOrNull(ONLINE_WRITE_TIMEOUT_MS) {
+                    collection.get().await()
+                } ?: collection.get(Source.CACHE).await()
+            } else {
+                collection.get(Source.CACHE).await()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            try {
+                collection.get(Source.CACHE).await()
+            } catch (cacheCancel: CancellationException) {
+                throw cacheCancel
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val staleFromQuery = snapshot?.documents.orEmpty().mapNotNull { doc ->
+            val ts = doc.getTimestamp("createdAt") ?: return@mapNotNull null
+            val millis = ts.toDate().time
+            if (millis < dayStartMillis || millis >= nextDayStartMillis) doc.id else null
+        }
+        return (staleFromQuery + hintedStaleIds)
+            .distinct()
+            .filter { isValidDocumentId(it) }
+    }
+
+    private fun isValidDocumentId(id: String): Boolean =
+        id.length in 1..128 && VALID_ID_REGEX.matches(id)
+
     suspend fun syncLocalOfflineData(userId: String, localDao: LocalInventoryDao): Result<Int> {
         val basePath = "users/$userId/items"
         return try {
@@ -1426,6 +1512,7 @@ class InventoryRepository(
 
     companion object {
         private const val ONLINE_WRITE_TIMEOUT_MS = 3500L
+        private val VALID_ID_REGEX = Regex("^[a-zA-Z0-9_\\-]+$")
 
         private fun formatKgForNote(kg: Double): String {
             val rounded = roundKgValue(kg).coerceAtLeast(0.0)

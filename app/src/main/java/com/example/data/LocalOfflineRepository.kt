@@ -944,6 +944,22 @@ class LocalOfflineRepository(
         Result.failure(e)
     }
 
+    override suspend fun clearTransactionsOutsideDay(
+        userId: String,
+        dayStartMillis: Long,
+        nextDayStartMillis: Long,
+        staleMovementIds: Set<String>,
+        staleSaleIds: Set<String>,
+        staleExpenseIds: Set<String>,
+    ): Result<Int> = try {
+        val deletedCount = dao.deleteTransactionsOutsideRange(dayStartMillis, nextDayStartMillis)
+        Result.success(deletedCount)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     private fun newValidId(): String = UUID.randomUUID().toString().replace("-", "")
 
     private fun LocalStockItemEntity.toStockItem(): StockItem = StockItem(

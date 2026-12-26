@@ -26,10 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -43,17 +39,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import java.util.Calendar
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -65,8 +66,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.ExpenseRecord
 import com.example.data.MovementType
 import com.example.data.RawMaterialUsageToday
+import com.example.data.SaleRecord
 import com.example.data.StockHealthStatus
 import com.example.data.StockItem
 import com.example.data.StockMovement
@@ -105,6 +108,9 @@ fun DashboardScreen(
     isSaving: Boolean = false,
     onUpdateRawRemainingStock: (rawItem: StockItem, remainingTotalKg: Double, note: String, onComplete: () -> Unit) -> Unit = { _, _, _, _ -> },
     onResetRawRemainingStock: (rawItem: StockItem, movement: StockMovement, onComplete: () -> Unit) -> Unit = { _, _, _ -> },
+    onOpenCalendar: () -> Unit = {},
+    salesState: UiState<List<SaleRecord>> = UiState.Success(emptyList()),
+    expensesState: UiState<List<ExpenseRecord>> = UiState.Success(emptyList()),
     modifier: Modifier = Modifier,
 ) {
     when (itemsState) {
@@ -146,13 +152,89 @@ fun DashboardScreen(
                 .filter { it.effectiveStockStatus(calculatedFinishedKgLong) != StockHealthStatus.HEALTHY }
                 .sortedBy { if (it.isFinishedGood) calculatedFinishedKgLong else it.quantity }
             val allMovements = (movementsState as? UiState.Success)?.data.orEmpty()
-            val todayRawUsage = calculateRawMaterialUsageToday(
-                items = allItems,
-                movements = allMovements,
-                sackWeightKg = sackWeightKg,
-            )
-            val recentMovements = allMovements.take(3)
+            val allSales = (salesState as? UiState.Success)?.data.orEmpty()
+            val allExpenses = (expensesState as? UiState.Success)?.data.orEmpty()
+            val todayKey = rememberCurrentDayKey()
+            var lastObservedToday by remember { mutableStateOf(todayKey) }
+            val todayRefCal = remember(todayKey) {
+                Calendar.getInstance().apply {
+                    clear()
+                    set(todayKey.year, todayKey.month0, todayKey.day)
+                }
+            }
+            val todayMovements = remember(allMovements, todayKey) {
+                filterMovementsForDay(allMovements, todayKey)
+            }
+            val todayRawUsage = remember(allItems, todayMovements, sackWeightKg, todayKey) {
+                calculateRawMaterialUsageToday(
+                    items = allItems,
+                    movements = todayMovements,
+                    sackWeightKg = sackWeightKg,
+                    referenceCalendar = todayRefCal,
+                )
+            }
+            val recentMovements = todayMovements.take(3)
             var showRemainingStockDialog by remember { mutableStateOf(false) }
+
+            var displayedYear by rememberSaveable { mutableIntStateOf(todayKey.year) }
+            var displayedMonth0 by rememberSaveable { mutableIntStateOf(todayKey.month0) }
+            var selectedYear by rememberSaveable { mutableIntStateOf(todayKey.year) }
+            var selectedMonth0 by rememberSaveable { mutableIntStateOf(todayKey.month0) }
+            var selectedDay by rememberSaveable { mutableIntStateOf(todayKey.day) }
+            var selectedCalendarFilterName by rememberSaveable { mutableStateOf(CalendarFilter.ALL.name) }
+            var showMonthYearPicker by remember { mutableStateOf(false) }
+
+            LaunchedEffect(todayKey) {
+                if (todayKey != lastObservedToday) {
+                    displayedYear = todayKey.year
+                    displayedMonth0 = todayKey.month0
+                    selectedYear = todayKey.year
+                    selectedMonth0 = todayKey.month0
+                    selectedDay = todayKey.day
+                    lastObservedToday = todayKey
+                }
+            }
+
+            val selectedDayKey = CalendarDayKey(selectedYear, selectedMonth0, selectedDay)
+            val activeCalendarFilter = CalendarFilter.entries.firstOrNull {
+                it.name == selectedCalendarFilterName
+            } ?: CalendarFilter.ALL
+
+            val calendarBuckets = remember(allSales, allMovements, allExpenses, useSackUnit) {
+                aggregateCalendarBuckets(
+                    sales = allSales,
+                    movements = allMovements,
+                    expenses = allExpenses,
+                    useSackUnit = useSackUnit,
+                )
+            }
+            val calendarMonthCells = remember(displayedYear, displayedMonth0) {
+                buildMonthGridCells(displayedYear, displayedMonth0)
+            }
+            val calendarMonthSummary = remember(calendarBuckets, displayedYear, displayedMonth0) {
+                summarizeMonthBuckets(calendarBuckets, displayedYear, displayedMonth0)
+            }
+            val selectedDayBucket = calendarBuckets[selectedDayKey] ?: CalendarDayBucket(selectedDayKey)
+            val filteredDayActivities = remember(selectedDayBucket, activeCalendarFilter) {
+                selectedDayBucket.activities.filter { activity ->
+                    when (activeCalendarFilter) {
+                        CalendarFilter.ALL -> true
+                        CalendarFilter.SALES -> activity.kind == CalendarActivityKind.SALE
+                        CalendarFilter.STOCK -> activity.kind == CalendarActivityKind.MOVEMENT_IN ||
+                            activity.kind == CalendarActivityKind.MOVEMENT_OUT ||
+                            activity.kind == CalendarActivityKind.MOVEMENT_ADJUST
+                        CalendarFilter.EXPENSES -> activity.kind == CalendarActivityKind.EXPENSE
+                    }
+                }
+            }
+
+            fun selectCalendarDay(key: CalendarDayKey) {
+                selectedYear = key.year
+                selectedMonth0 = key.month0
+                selectedDay = key.day
+                displayedYear = key.year
+                displayedMonth0 = key.month0
+            }
 
             LazyColumn(
                 modifier = modifier.fillMaxSize(),
@@ -170,6 +252,8 @@ fun DashboardScreen(
                         items = if (rawItems.isNotEmpty()) rawItems else allItems,
                         summary = summary,
                         sackWeightKg = sackWeightKg,
+                        todayDateText = formatTodayShortDate(todayKey),
+                        onOpenCalendar = onOpenCalendar,
                     )
                 }
 
@@ -183,13 +267,120 @@ fun DashboardScreen(
                 item {
                     TodayRawUsageCard(
                         usageList = todayRawUsage,
-                        rawItems = rawItems,
                         onOpenRemainingStockInput = if (rawItems.isNotEmpty()) {
                             { showRemainingStockDialog = true }
                         } else {
                             null
                         },
                     )
+                }
+
+                item {
+                    SectionHeader(
+                        title = "Tracking Kalender",
+                        actionLabel = "Kalender Penuh",
+                        onAction = onOpenCalendar,
+                    )
+                }
+
+                item {
+                    MonthNavigationHeader(
+                        year = displayedYear,
+                        month0 = displayedMonth0,
+                        onPrevMonth = {
+                            val (y, m) = shiftMonth(displayedYear, displayedMonth0, -1)
+                            displayedYear = y
+                            displayedMonth0 = m
+                        },
+                        onNextMonth = {
+                            val (y, m) = shiftMonth(displayedYear, displayedMonth0, 1)
+                            displayedYear = y
+                            displayedMonth0 = m
+                        },
+                        onOpenPicker = { showMonthYearPicker = true },
+                        prevTestTag = "dashboard_calendar_prev_month",
+                        pickerTestTag = "dashboard_calendar_month_year_picker",
+                        nextTestTag = "dashboard_calendar_next_month",
+                    )
+                }
+
+                item {
+                    MonthSummaryStrip(summary = calendarMonthSummary)
+                }
+
+                item {
+                    FullMonthGridCard(
+                        cells = calendarMonthCells,
+                        today = todayKey,
+                        selectedDay = selectedDayKey,
+                        dayBuckets = calendarBuckets,
+                        onSelectDay = ::selectCalendarDay,
+                        gridTestTag = "dashboard_calendar_month_grid",
+                        dayTagPrefix = "dashboard_calendar_day_",
+                    )
+                }
+
+                item {
+                    SelectedDayHeaderCard(
+                        dayKey = selectedDayKey,
+                        isToday = selectedDayKey == todayKey,
+                        bucket = selectedDayBucket,
+                        activeFilter = activeCalendarFilter,
+                        onSelectFilter = { selectedCalendarFilterName = it.name },
+                    )
+                }
+
+                if (filteredDayActivities.isEmpty()) {
+                    item {
+                        EmptyDayActivityCard(activeFilter = activeCalendarFilter)
+                    }
+                } else {
+                    items(filteredDayActivities.take(3), key = { "dash_cal_${it.id}" }) { activity ->
+                        CalendarActivityRowCard(item = activity)
+                    }
+                }
+
+                if (
+                    selectedDayKey != todayKey ||
+                    displayedYear != todayKey.year ||
+                    displayedMonth0 != todayKey.month0 ||
+                    filteredDayActivities.size > 3
+                ) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (
+                                selectedDayKey != todayKey ||
+                                displayedYear != todayKey.year ||
+                                displayedMonth0 != todayKey.month0
+                            ) {
+                                FilledTonalButton(
+                                    onClick = { selectCalendarDay(todayKey) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("dashboard_calendar_today_button"),
+                                ) {
+                                    Text("Hari Ini")
+                                }
+                            }
+                            if (filteredDayActivities.size > 3) {
+                                Button(
+                                    onClick = onOpenCalendar,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("dashboard_calendar_see_all_button"),
+                                ) {
+                                    Text("Lihat Semua (${filteredDayActivities.size})")
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if (allItems.isEmpty()) {
@@ -250,7 +441,7 @@ fun DashboardScreen(
             if (showRemainingStockDialog && rawItems.isNotEmpty()) {
                 ManualRawRemainingStockDialog(
                     rawItems = rawItems,
-                    movements = allMovements,
+                    movements = todayMovements,
                     sackWeightKg = sackWeightKg,
                     isSaving = isSaving,
                     onDismiss = { showRemainingStockDialog = false },
@@ -264,6 +455,19 @@ fun DashboardScreen(
                     },
                 )
             }
+
+            if (showMonthYearPicker) {
+                MonthYearPickerDialog(
+                    initialYear = displayedYear,
+                    initialMonth0 = displayedMonth0,
+                    onDismiss = { showMonthYearPicker = false },
+                    onConfirm = { pickedYear, pickedMonth0 ->
+                        displayedYear = pickedYear
+                        displayedMonth0 = pickedMonth0
+                        showMonthYearPicker = false
+                    },
+                )
+            }
         }
     }
 }
@@ -274,6 +478,8 @@ private fun WelcomeSummaryBanner(
     items: List<StockItem>,
     summary: InventorySummary,
     sackWeightKg: Int,
+    todayDateText: String,
+    onOpenCalendar: () -> Unit,
 ) {
     val firstName = userName.trim().substringBefore(" ").ifBlank { "Pemilik Toko" }
     val alertCount = summary.lowStockCount + summary.outOfStockCount
@@ -327,11 +533,60 @@ private fun WelcomeSummaryBanner(
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = "Halo, $firstName",
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White.copy(alpha = 0.92f),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Halo, $firstName",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White.copy(alpha = 0.92f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
+                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(
+                            onClick = onOpenCalendar,
+                            role = Role.Button,
+                            onClickLabel = "Buka kalender penuh",
+                        )
+                        .testTag("dashboard_calendar_button"),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_flat_calendar),
+                                contentDescription = "Buka kalender penuh",
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = todayDateText,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -482,24 +737,9 @@ private fun CompactStatCell(
 @Composable
 private fun TodayRawUsageCard(
     usageList: List<RawMaterialUsageToday>,
-    rawItems: List<StockItem>,
     onOpenRemainingStockInput: (() -> Unit)? = null,
 ) {
     val totalAllUsedKg = usageList.sumOf { it.totalUsedKg }
-
-    val displayRows = if (usageList.isNotEmpty()) {
-        usageList
-    } else {
-        rawItems.map { item ->
-            RawMaterialUsageToday(
-                itemId = item.id,
-                itemName = item.name,
-                totalUsedKg = 0.0,
-                usedSacks = 0L,
-                remainingKg = 0.0,
-            )
-        }
-    }
 
     Box(
         modifier = Modifier
@@ -545,9 +785,10 @@ private fun TodayRawUsageCard(
                             .testTag("dashboard_input_remaining_stock_button"),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Tune,
+                            painter = painterResource(id = R.drawable.ic_flat_stock_adjust),
                             contentDescription = "Input sisa stok bahan baku",
-                            modifier = Modifier.size(16.dp),
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(4.dp))
                         Text("Sisa Stok")
@@ -555,14 +796,14 @@ private fun TodayRawUsageCard(
                 }
             }
 
-            if (displayRows.isEmpty()) {
+            if (usageList.isEmpty()) {
                 Text(
                     text = "Belum ada bahan baku yang tercatat hari ini.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.94f),
                 )
             } else {
-                displayRows.forEachIndexed { index, usage ->
+                usageList.forEachIndexed { index, usage ->
                     if (index > 0) {
                         HorizontalDivider(
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.28f),
@@ -753,21 +994,18 @@ fun MovementRowCard(
     movement: StockMovement,
     useSackUnit: Boolean = false,
 ) {
-    val (icon, tint, bgColor) = when (movement.typeEnum) {
-        MovementType.IN -> Triple(
-            Icons.Filled.ArrowDownward,
-            MaterialTheme.colorScheme.onTertiaryContainer,
-            MaterialTheme.colorScheme.tertiaryContainer,
+    val (iconRes, bgColor) = when (movement.typeEnum) {
+        MovementType.IN -> Pair(
+            R.drawable.ic_flat_stock_in,
+            MaterialTheme.colorScheme.surfaceContainerHigh,
         )
-        MovementType.OUT -> Triple(
-            Icons.Filled.ArrowUpward,
-            MaterialTheme.colorScheme.onSecondaryContainer,
-            MaterialTheme.colorScheme.secondaryContainer,
+        MovementType.OUT -> Pair(
+            R.drawable.ic_flat_stock_out,
+            MaterialTheme.colorScheme.surfaceContainerHigh,
         )
-        MovementType.ADJUST -> Triple(
-            Icons.Filled.Tune,
-            MaterialTheme.colorScheme.onPrimaryContainer,
-            MaterialTheme.colorScheme.primaryContainer,
+        MovementType.ADJUST -> Pair(
+            R.drawable.ic_flat_stock_adjust,
+            MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
     val usedKgFromNote = extractMovementUsedKg(movement)
@@ -801,10 +1039,10 @@ fun MovementRowCard(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = icon,
+                        painter = painterResource(id = iconRes),
                         contentDescription = movement.typeEnum.label,
-                        tint = tint,
-                        modifier = Modifier.size(20.dp),
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }

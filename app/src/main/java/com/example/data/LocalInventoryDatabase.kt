@@ -315,6 +315,26 @@ interface LocalInventoryDao {
         deleteMovementById(movementIdToDelete)
     }
 
+    @Query("DELETE FROM local_movements WHERE createdAtMillis < :dayStartMillis OR createdAtMillis >= :nextDayStartMillis")
+    suspend fun deleteMovementsOutsideRange(dayStartMillis: Long, nextDayStartMillis: Long): Int
+
+    @Query("DELETE FROM local_sales WHERE createdAtMillis < :dayStartMillis OR createdAtMillis >= :nextDayStartMillis")
+    suspend fun deleteSalesOutsideRange(dayStartMillis: Long, nextDayStartMillis: Long): Int
+
+    @Query("DELETE FROM local_expenses WHERE createdAtMillis < :dayStartMillis OR createdAtMillis >= :nextDayStartMillis")
+    suspend fun deleteExpensesOutsideRange(dayStartMillis: Long, nextDayStartMillis: Long): Int
+
+    @Transaction
+    suspend fun deleteTransactionsOutsideRange(
+        dayStartMillis: Long,
+        nextDayStartMillis: Long,
+    ): Int {
+        val deletedMovements = deleteMovementsOutsideRange(dayStartMillis, nextDayStartMillis)
+        val deletedSales = deleteSalesOutsideRange(dayStartMillis, nextDayStartMillis)
+        val deletedExpenses = deleteExpensesOutsideRange(dayStartMillis, nextDayStartMillis)
+        return deletedMovements + deletedSales + deletedExpenses
+    }
+
     @Transaction
     suspend fun clearAll() {
         deleteAllExpenses()

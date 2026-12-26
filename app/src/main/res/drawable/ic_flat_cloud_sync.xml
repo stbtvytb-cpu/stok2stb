@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Cloud -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M6.5,19H18A4,4 0 0,0 18.4,11.05A5.5,5.5 0 0,0 7.7,9.55A4.5,4.5 0 0,0 6.5,19Z" />
+    <!-- Highlight -->
+    <path
+        android:fillColor="#BAE6FD"
+        android:pathData="M9.5,8.5A3.2,3.2 0 0,1 14.8,9.8A2,2 0 0,1 12.2,10.8A2.5,2.5 0 0,0 9.5,8.5Z" />
+    <!-- Sync badge -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M12,11.5A3.8,3.8 0 1,1 8.2,15.3A3.8,3.8 0 0,1 12,11.5Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10.5,15.2L11.6,16.3L14,13.9L14.9,14.8L11.6,18.1L9.6,16.1Z" />
+</vector>

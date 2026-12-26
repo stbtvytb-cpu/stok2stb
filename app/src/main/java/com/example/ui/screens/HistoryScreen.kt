@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,10 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,10 +32,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -59,8 +60,13 @@ fun HistoryScreen(
     onSelectFilter: (MovementType?) -> Unit,
     onDeleteMovement: (StockMovement) -> Unit,
     useSackUnit: Boolean = false,
+    onOpenCalendar: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val todayKey = rememberCurrentDayKey()
+    val todayFilteredMovements = remember(filteredMovements, todayKey) {
+        filterMovementsForDay(filteredMovements, todayKey)
+    }
     Column(modifier = modifier.fillMaxSize()) {
         val chipColors = FilterChipDefaults.filterChipColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -77,6 +83,30 @@ fun HistoryScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (onOpenCalendar != null) {
+                FilterChip(
+                    selected = false,
+                    onClick = onOpenCalendar,
+                    colors = chipColors,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = false,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_flat_calendar),
+                            contentDescription = null,
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    label = { Text("Kalender • ${formatTodayShortDate(todayKey)}") },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("history_open_calendar_chip"),
+                )
+            }
             FilterChip(
                 selected = selectedFilter == null,
                 onClick = { onSelectFilter(null) },
@@ -123,7 +153,7 @@ fun HistoryScreen(
                 }
             }
             is UiState.Success -> {
-                if (filteredMovements.isEmpty()) {
+                if (todayFilteredMovements.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -167,7 +197,7 @@ fun HistoryScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(filteredMovements, key = { it.id }) { movement ->
+                        items(todayFilteredMovements, key = { it.id }) { movement ->
                             HistoryMovementCard(
                                 movement = movement,
                                 useSackUnit = useSackUnit,
@@ -187,21 +217,18 @@ private fun HistoryMovementCard(
     useSackUnit: Boolean,
     onDelete: () -> Unit,
 ) {
-    val (icon, tint, bgColor) = when (movement.typeEnum) {
-        MovementType.IN -> Triple(
-            Icons.Filled.ArrowDownward,
-            MaterialTheme.colorScheme.onTertiaryContainer,
-            MaterialTheme.colorScheme.tertiaryContainer,
+    val (iconRes, bgColor) = when (movement.typeEnum) {
+        MovementType.IN -> Pair(
+            R.drawable.ic_flat_stock_in,
+            MaterialTheme.colorScheme.surfaceContainerHigh,
         )
-        MovementType.OUT -> Triple(
-            Icons.Filled.ArrowUpward,
-            MaterialTheme.colorScheme.onSecondaryContainer,
-            MaterialTheme.colorScheme.secondaryContainer,
+        MovementType.OUT -> Pair(
+            R.drawable.ic_flat_stock_out,
+            MaterialTheme.colorScheme.surfaceContainerHigh,
         )
-        MovementType.ADJUST -> Triple(
-            Icons.Filled.Tune,
-            MaterialTheme.colorScheme.onPrimaryContainer,
-            MaterialTheme.colorScheme.primaryContainer,
+        MovementType.ADJUST -> Pair(
+            R.drawable.ic_flat_stock_adjust,
+            MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
     val usedKgFromNote = extractMovementUsedKg(movement)
@@ -235,10 +262,10 @@ private fun HistoryMovementCard(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = icon,
+                        painter = painterResource(id = iconRes),
                         contentDescription = movement.typeEnum.label,
-                        tint = tint,
-                        modifier = Modifier.size(20.dp),
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }

@@ -27,12 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Factory
-import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -46,6 +42,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,10 +99,15 @@ fun CatalogScreen(
     movementsState: UiState<List<StockMovement>> = UiState.Success(emptyList()),
     onUpdateRawRemainingStock: (rawItem: StockItem, remainingTotalKg: Double, note: String, onComplete: () -> Unit) -> Unit = { _, _, _, _ -> },
     onResetRawRemainingStock: (rawItem: StockItem, movement: StockMovement, onComplete: () -> Unit) -> Unit = { _, _, _ -> },
+    onOpenCalendar: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val todayKey = rememberCurrentDayKey()
     val allItems = (itemsState as? UiState.Success)?.data.orEmpty()
     val allMovements = (movementsState as? UiState.Success)?.data.orEmpty()
+    val todayMovements = remember(allMovements, todayKey) {
+        filterMovementsForDay(allMovements, todayKey)
+    }
     val allRawItems = allItems.filter { !it.isFinishedGood }
     val totalRawKg = calculateRawTotalKg(allItems, sackWeightKg)
     val calculatedFinishedKg = calculateFinishedStockKgExact(totalRawKg)
@@ -122,6 +125,8 @@ fun CatalogScreen(
                 totalSacks = totalSacks,
                 totalExtraKg = totalExtraKg,
                 sackWeightKg = sackWeightKg,
+                todayDateText = formatTodayShortDate(todayKey),
+                onOpenCalendar = onOpenCalendar,
             )
         }
 
@@ -204,9 +209,10 @@ fun CatalogScreen(
                 ),
                 leadingIcon = {
                     Icon(
-                        Icons.Filled.WarningAmber,
+                        painter = painterResource(id = R.drawable.ic_flat_warning),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(18.dp),
                     )
                 },
                 label = { Text("Stok Menipis") },
@@ -224,9 +230,10 @@ fun CatalogScreen(
                         ),
                         leadingIcon = {
                             Icon(
-                                Icons.Filled.Scale,
+                                painter = painterResource(id = R.drawable.ic_flat_scale),
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp),
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(18.dp),
                             )
                         },
                         label = { Text("Sisa Bahan Baku") },
@@ -246,9 +253,10 @@ fun CatalogScreen(
                     ),
                     leadingIcon = {
                         Icon(
-                            Icons.Filled.Factory,
+                            painter = painterResource(id = R.drawable.ic_flat_production),
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(18.dp),
                         )
                     },
                     label = { Text("Input Bahan Jadi") },
@@ -363,7 +371,7 @@ fun CatalogScreen(
     if (showRemainingStockDialog && allRawItems.isNotEmpty()) {
         ManualRawRemainingStockDialog(
             rawItems = allRawItems,
-            movements = allMovements,
+            movements = todayMovements,
             sackWeightKg = sackWeightKg,
             isSaving = isSaving,
             onDismiss = { showRemainingStockDialog = false },
@@ -385,6 +393,8 @@ private fun CatalogStockHeaderCard(
     totalSacks: Long,
     totalExtraKg: Double,
     sackWeightKg: Int,
+    todayDateText: String,
+    onOpenCalendar: () -> Unit,
 ) {
     val sakText = formatStockDisplay(totalSacks, totalExtraKg, useSackUnit = true)
     val totalWeightText = formatTotalWeightKg(totalSacks, sackWeightKg, totalExtraKg)
@@ -428,36 +438,91 @@ private fun CatalogStockHeaderCard(
                     )
                 ),
         )
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.White.copy(alpha = 0.18f),
-                    modifier = Modifier.size(42.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.Scale,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp),
+                Text(
+                    text = "${items.size} jenis • 1 sak = $sackWeightKg kg",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.90f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
+                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(
+                            onClick = onOpenCalendar,
+                            role = Role.Button,
+                            onClickLabel = "Buka kalender penuh",
                         )
+                        .testTag("catalog_calendar_button"),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_flat_calendar),
+                                contentDescription = "Buka kalender penuh",
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = todayDateText,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.padding(end = 8.dp),
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White.copy(alpha = 0.18f),
+                        modifier = Modifier.size(42.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_flat_scale),
+                                contentDescription = null,
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
                     Text(
                         text = formatStockHeaderTitle(items),
                         style = MaterialTheme.typography.titleSmall,
@@ -465,28 +530,24 @@ private fun CatalogStockHeaderCard(
                         color = Color.White,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = sakText,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
                     )
                     Text(
-                        text = "${items.size} jenis • 1 sak = $sackWeightKg kg",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = totalWeightText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
                         color = Color.White.copy(alpha = 0.92f),
                     )
                 }
-            }
-
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = sakText,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-                Text(
-                    text = totalWeightText,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.White.copy(alpha = 0.92f),
-                )
             }
         }
     }
@@ -532,19 +593,21 @@ private fun StockItemCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.size(44.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (item.isFinishedGood) {
-                                    Icons.Filled.Factory
-                                } else {
-                                    Icons.Filled.Inventory2
-                                },
+                                painter = painterResource(
+                                    id = if (item.isFinishedGood) {
+                                        R.drawable.ic_flat_production
+                                    } else {
+                                        R.drawable.ic_flat_catalog
+                                    }
+                                ),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(22.dp),
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(26.dp),
                             )
                         }
                     }

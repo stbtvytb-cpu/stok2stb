@@ -30,8 +30,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Factory
-import androidx.compose.material.icons.filled.PointOfSale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -114,10 +114,16 @@ fun SalesScreen(
     var showExpenseDialog by remember { mutableStateOf(false) }
     var editingExpense by remember { mutableStateOf<ExpenseRecord?>(null) }
 
+    val todayKey = rememberCurrentDayKey()
     val allItems = (itemsState as? UiState.Success)?.data.orEmpty()
     val allMovements = (movementsState as? UiState.Success)?.data.orEmpty()
+    val todayMovements = remember(allMovements, todayKey) {
+        filterMovementsForDay(allMovements, todayKey)
+    }
     val rawExpenses = (expensesState as? UiState.Success)?.data.orEmpty()
-    val expenses = remember(rawExpenses) { sortExpensesOldestFirst(rawExpenses) }
+    val expenses = remember(rawExpenses, todayKey) {
+        sortExpensesOldestFirst(filterExpensesForDay(rawExpenses, todayKey))
+    }
     val itemsById = remember(allItems) {
         allItems.associateBy { it.id }
     }
@@ -151,12 +157,14 @@ fun SalesScreen(
             }
         }
         is UiState.Success -> {
-            val sales = remember(salesState.data) { sortSalesOldestFirst(salesState.data) }
-            val financialSummary = remember(sales, allItems, allMovements, expenses, sackWeightKg) {
+            val sales = remember(salesState.data, todayKey) {
+                sortSalesOldestFirst(filterSalesForDay(salesState.data, todayKey))
+            }
+            val financialSummary = remember(sales, allItems, todayMovements, expenses, sackWeightKg) {
                 calculateSalesFinancialSummary(
                     sales = sales,
                     items = allItems,
-                    movements = allMovements,
+                    movements = todayMovements,
                     expenses = expenses,
                     sackWeightKg = sackWeightKg,
                 )
@@ -189,18 +197,21 @@ fun SalesScreen(
                             color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.testTag("sales_header"),
                         )
-                        if (sales.isNotEmpty()) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                            ) {
-                                Text(
-                                    text = "${sales.size} transaksi",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                )
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                        ) {
+                            val badgeLabel = if (sales.isNotEmpty()) {
+                                "${formatTodayShortDate(todayKey)} • ${sales.size} transaksi"
+                            } else {
+                                formatTodayShortDate(todayKey)
                             }
+                            Text(
+                                text = badgeLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
                         }
                     }
                 }
@@ -230,11 +241,20 @@ fun SalesScreen(
                                             .heightIn(min = 48.dp)
                                             .testTag("finished_good_sale_button_${item.id}"),
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.PointOfSale,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                        )
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = Color.White.copy(alpha = 0.92f),
+                                            modifier = Modifier.size(24.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    painter = painterResource(id = R.drawable.ic_flat_sales),
+                                                    contentDescription = null,
+                                                    tint = Color.Unspecified,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             text = item.name,
@@ -268,15 +288,15 @@ fun SalesScreen(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    modifier = Modifier.size(56.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.size(58.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Filled.PointOfSale,
+                                            painter = painterResource(id = R.drawable.ic_flat_sales),
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(28.dp),
+                                            tint = Color.Unspecified,
+                                            modifier = Modifier.size(34.dp),
                                         )
                                     }
                                 }
@@ -305,11 +325,20 @@ fun SalesScreen(
                                             .height(48.dp)
                                             .testTag("sale_go_to_production_button"),
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Factory,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                        )
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = Color.White.copy(alpha = 0.92f),
+                                            modifier = Modifier.size(24.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    painter = painterResource(id = R.drawable.ic_flat_production),
+                                                    contentDescription = null,
+                                                    tint = Color.Unspecified,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
                                         Spacer(Modifier.width(8.dp))
                                         Text("Buka Menu Bahan Jadi")
                                     }
@@ -348,11 +377,20 @@ fun SalesScreen(
                                     .height(48.dp)
                                     .testTag("sale_go_to_production_button"),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Factory,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_flat_production),
+                                            contentDescription = null,
+                                            tint = Color.Unspecified,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
                                 Spacer(Modifier.width(8.dp))
                                 Text("Tambah Bahan Jadi")
                             }

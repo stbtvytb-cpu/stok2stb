@@ -437,14 +437,14 @@ fun calculateRawMaterialUsageToday(
     items: List<StockItem>,
     movements: List<StockMovement>,
     sackWeightKg: Int,
+    referenceCalendar: Calendar = Calendar.getInstance(),
 ): List<RawMaterialUsageToday> {
     val safeSackWeight = sackWeightKg.coerceAtLeast(1).toDouble()
     val itemById = items.associateBy { it.id }
 
-    val todayCal = Calendar.getInstance()
-    val todayYear = todayCal.get(Calendar.YEAR)
-    val todayDay = todayCal.get(Calendar.DAY_OF_YEAR)
-    val movCal = Calendar.getInstance()
+    val todayYear = referenceCalendar.get(Calendar.YEAR)
+    val todayDay = referenceCalendar.get(Calendar.DAY_OF_YEAR)
+    val movCal = Calendar.getInstance(referenceCalendar.timeZone)
 
     val usageByItemId = linkedMapOf<String, Pair<String, Double>>()
     for (movement in movements) {
@@ -455,10 +455,12 @@ fun calculateRawMaterialUsageToday(
         val linkedItem = itemById[movement.itemId]
         if (linkedItem?.isFinishedGood == true) continue
 
-        val ts = movement.createdAt ?: continue
-        movCal.time = ts.toDate()
-        if (movCal.get(Calendar.YEAR) != todayYear || movCal.get(Calendar.DAY_OF_YEAR) != todayDay) {
-            continue
+        val ts = movement.createdAt
+        if (ts != null) {
+            movCal.time = ts.toDate()
+            if (movCal.get(Calendar.YEAR) != todayYear || movCal.get(Calendar.DAY_OF_YEAR) != todayDay) {
+                continue
+            }
         }
 
         val usedKg = extractMovementUsedKg(movement)

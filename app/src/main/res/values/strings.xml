@@ -9,6 +9,7 @@
     <string name="nav_production">Bahan Jadi</string>
     <string name="nav_sales">Penjualan</string>
     <string name="nav_history">Riwayat</string>
+    <string name="nav_calendar">Kalender</string>
     <string name="nav_settings">Pengaturan</string>
     <string name="nav_profile">Profil</string>
     <string name="add_item">Tambah Barang</string>

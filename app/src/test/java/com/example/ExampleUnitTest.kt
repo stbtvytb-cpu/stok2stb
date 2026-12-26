@@ -14,6 +14,7 @@ import com.example.data.calculateRawMaterialUsageToday
 import com.example.data.calculateRawNeededKgForSale
 import com.example.data.calculateRawRemainingResetPlan
 import com.example.data.calculateRawRemainingStockPlan
+import com.example.data.calculateRawTotalKg
 import com.example.data.calculateSalesFinancialSummary
 import com.example.data.extractSaleFinishedKg
 import com.example.data.extractSaleManualNote
@@ -23,13 +24,27 @@ import com.example.data.planSaleStockRestoration
 import com.example.data.sortSalesOldestFirst
 import com.example.ui.components.parseDecimalKgInput
 import com.example.ui.components.sanitizeDecimalKgInput
+import com.example.ui.screens.CalendarDayKey
+import com.example.ui.screens.aggregateCalendarBuckets
+import com.example.ui.screens.buildMonthGridCells
+import com.example.ui.screens.calculateMillisUntilNextMidnight
+import com.example.ui.screens.dayKeyRangeMillis
+import com.example.ui.screens.filterExpensesForDay
+import com.example.ui.screens.filterMovementsForDay
+import com.example.ui.screens.filterSalesForDay
+import com.example.ui.screens.formatMonthYearLabel
+import com.example.ui.screens.isTimestampOnCalendarDay
+import com.example.ui.screens.shiftMonth
+import com.example.ui.screens.summarizeMonthBuckets
 import com.google.firebase.Timestamp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Calendar
 import java.util.Date
+import java.util.TimeZone
 
 class ExampleUnitTest {
   @Test
@@ -536,5 +551,154 @@ class ExampleUnitTest {
     assertFalse(settings.copy(themeMode = ThemeMode.DARK).isFluentDesignActive)
     assertTrue(settings.copy(themeMode = ThemeMode.GRADIENT).isFluentDesignActive)
     assertFalse(settings.copy(themeMode = ThemeMode.IMAGE).isFluentDesignActive)
+  }
+
+  @Test
+  fun `buildMonthGridCells generates 42 aligned cells and shifts months accurately`() {
+    val dec2026 = buildMonthGridCells(2026, Calendar.DECEMBER)
+    assertEquals(42, dec2026.size)
+    assertEquals(31, dec2026.count { it.inCurrentMonth })
+    assertTrue(dec2026.first().isSunday)
+    assertEquals("Desember 2026", formatMonthYearLabel(2026, Calendar.DECEMBER))
+
+    val next = shiftMonth(2026, Calendar.DECEMBER, 1)
+    assertEquals(2027 to Calendar.JANUARY, next)
+    val prev = shiftMonth(2026, Calendar.JANUARY, -1)
+    assertEquals(2025 to Calendar.DECEMBER, prev)
+  }
+
+  @Test
+  fun `aggregateCalendarBuckets groups sales movements and expenses by day`() {
+    val utc = TimeZone.getTimeZone("UTC")
+    val cal = Calendar.getInstance(utc).apply {
+      clear()
+      set(2026, Calendar.DECEMBER, 26, 10, 30, 0)
+    }
+    val ts = Timestamp(cal.time)
+    val buckets = aggregateCalendarBuckets(
+      sales = listOf(SaleRecord(id = "s1", itemName = "Tepung", quantity = 5L, totalPrice = 100_000L, createdAt = ts)),
+      movements = listOf(StockMovement(id = "m1", itemName = "Gandum", type = MovementType.IN.name, delta = 2L, createdAt = ts)),
+      expenses = listOf(ExpenseRecord(id = "e1", title = "Listrik", amount = 50_000L, createdAt = ts)),
+      useSackUnit = true,
+      timeZone = utc,
+    )
+
+    val key = CalendarDayKey(2026, Calendar.DECEMBER, 26)
+    val bucket = buckets[key]
+    assertEquals(1, bucket?.salesCount)
+    assertEquals(100_000L, bucket?.salesRevenue)
+    assertEquals(1, bucket?.movementCount)
+    assertEquals(1, bucket?.expenseCount)
+    assertEquals(50_000L, bucket?.expenseTotal)
+    assertEquals(3, bucket?.activities?.size)
+
+    val summary = summarizeMonthBuckets(buckets, 2026, Calendar.DECEMBER)
+    assertEquals(100_000L, summary.salesRevenue)
+    assertEquals(50_000L, summary.expenseTotal)
+    assertEquals(1, summary.movementCount)
+  }
+
+  @Test
+  fun `daily rollover clears previous-day transactions while preserving remaining stock and calendar history`() {
+    val utc = TimeZone.getTimeZone("UTC")
+    val day1Cal = Calendar.getInstance(utc).apply {
+      clear()
+      set(2026, Calendar.DECEMBER, 26, 23, 45, 0)
+    }
+    val day2Cal = Calendar.getInstance(utc).apply {
+      clear()
+      set(2026, Calendar.DECEMBER, 27, 0, 5, 0)
+    }
+    val day1Ts = Timestamp(day1Cal.time)
+    val day2Key = CalendarDayKey(2026, Calendar.DECEMBER, 27)
+    val day1Key = CalendarDayKey(2026, Calendar.DECEMBER, 26)
+
+    val remainingRawItem = StockItem(id = "r1", name = "Beras", quantity = 7L, extraKg = 12.5, price = 250_000L)
+    val yesterdaySale = SaleRecord(
+      id = "s_old",
+      itemId = "f1",
+      itemName = "Tepung",
+      quantity = 10L,
+      totalPrice = 180_000L,
+      createdAt = day1Ts,
+    )
+    val pendingTodaySale = SaleRecord(
+      id = "s_pending",
+      itemId = "f1",
+      itemName = "Tepung",
+      quantity = 2L,
+      totalPrice = 36_000L,
+      createdAt = null,
+    )
+    val yesterdayMovement = StockMovement(
+      id = "m_old",
+      itemId = "r1",
+      itemName = "Beras",
+      type = MovementType.OUT.name,
+      delta = 0L,
+      note = "Penjualan Tepung (10 kg) [-8 kg bahan baku]",
+      createdAt = day1Ts,
+    )
+    val yesterdayExpense = ExpenseRecord(
+      id = "e_old",
+      title = "Plastik",
+      amount = 15_000L,
+      createdAt = day1Ts,
+    )
+
+    // Day 2 starts: yesterday's records are excluded, optimistic null-timestamp writes are included
+    assertTrue(isTimestampOnCalendarDay(day1Ts, day1Key, utc))
+    assertFalse(isTimestampOnCalendarDay(day1Ts, day2Key, utc))
+    assertTrue(isTimestampOnCalendarDay(null, day2Key, utc))
+
+    val day2SalesOnlyOld = filterSalesForDay(listOf(yesterdaySale), day2Key, utc)
+    val day2Movements = filterMovementsForDay(listOf(yesterdayMovement), day2Key, utc)
+    val day2Expenses = filterExpensesForDay(listOf(yesterdayExpense), day2Key, utc)
+
+    assertTrue(day2SalesOnlyOld.isEmpty())
+    assertTrue(day2Movements.isEmpty())
+    assertTrue(day2Expenses.isEmpty())
+    assertEquals(listOf("s_pending"), filterSalesForDay(listOf(yesterdaySale, pendingTodaySale), day2Key, utc).map { it.id })
+
+    val day2RawUsage = calculateRawMaterialUsageToday(
+      items = listOf(remainingRawItem),
+      movements = listOf(yesterdayMovement),
+      sackWeightKg = 25,
+      referenceCalendar = day2Cal,
+    )
+    assertTrue(day2RawUsage.isEmpty())
+
+    val day2Summary = calculateSalesFinancialSummary(
+      sales = day2SalesOnlyOld,
+      items = listOf(remainingRawItem),
+      movements = day2Movements,
+      expenses = day2Expenses,
+      sackWeightKg = 25,
+    )
+    assertEquals(0L, day2Summary.totalRevenue)
+    assertEquals(0L, day2Summary.totalExpenses)
+    assertEquals(0L, day2Summary.profit)
+
+    // Remaining stock stays completely untouched (7 sak * 25 kg + 12.5 kg = 187.5 kg)
+    assertEquals(187.5, calculateRawTotalKg(listOf(remainingRawItem), sackWeightKg = 25), 1e-6)
+
+    // Calendar history for day 1 remains intact
+    val buckets = aggregateCalendarBuckets(
+      sales = listOf(yesterdaySale),
+      movements = listOf(yesterdayMovement),
+      expenses = listOf(yesterdayExpense),
+      useSackUnit = true,
+      timeZone = utc,
+    )
+    assertEquals(180_000L, buckets[day1Key]?.salesRevenue)
+    assertEquals(15_000L, buckets[day1Key]?.expenseTotal)
+
+    // 23:45:00 UTC -> 15 minutes (900_000 ms) until midnight
+    assertEquals(900_000L, calculateMillisUntilNextMidnight(day1Cal.timeInMillis, utc))
+
+    val (day2Start, day3Start) = dayKeyRangeMillis(day2Key, utc)
+    assertEquals(86_400_000L, day3Start - day2Start)
+    assertTrue(day1Cal.timeInMillis < day2Start)
+    assertTrue(day2Cal.timeInMillis in day2Start until day3Start)
   }
 }

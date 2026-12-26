@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +14,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 enum class ThemeMode(val label: String, val description: String) {
     LIGHT("Terang", "Tampilan cerah dan bersih"),
@@ -110,54 +114,46 @@ class SettingsStore(context: Context) {
     }
 
     suspend fun saveCustomBackgroundImage(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        val tempInput = File(appContext.cacheDir, "picked_theme_bg_${System.currentTimeMillis()}.tmp")
+        var bitmap: Bitmap? = null
         try {
             val resolver = appContext.contentResolver
-            val boundsOptions = BitmapFactory.Options().apply {
-                inJustDecodeBounds = true
-            }
-            resolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, boundsOptions)
-            } ?: return@withContext false
+            val copied = (
+                resolver.openInputStream(uri)
+                    ?: resolver.openAssetFileDescriptor(uri, "r")?.createInputStream()
+                )?.use { input ->
+                    FileOutputStream(tempInput).use { output ->
+                        input.copyTo(output)
+                    }
+                    true
+                } ?: false
 
-            if (boundsOptions.outWidth <= 0 || boundsOptions.outHeight <= 0) {
+            if (!copied || !tempInput.exists() || tempInput.length() <= 0L) {
                 return@withContext false
             }
 
             val maxDimension = 1920
-            var sampleSize = 1
-            while (
-                (boundsOptions.outWidth / sampleSize) > maxDimension ||
-                (boundsOptions.outHeight / sampleSize) > maxDimension
-            ) {
-                sampleSize *= 2
-            }
-
-            val decodeOptions = BitmapFactory.Options().apply {
-                inSampleSize = sampleSize
-            }
-            val bitmap = resolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, decodeOptions)
-            } ?: return@withContext false
-
-            val outFile = File(appContext.filesDir, CUSTOM_BG_FILE_NAME)
-            val tempFile = File(appContext.filesDir, "$CUSTOM_BG_FILE_NAME.tmp")
-            try {
-                FileOutputStream(tempFile).use { out ->
-                    val compressed = bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
-                    if (!compressed) return@withContext false
-                }
-                if (outFile.exists()) {
-                    outFile.delete()
-                }
-                if (!tempFile.renameTo(outFile)) {
-                    tempFile.copyTo(outFile, overwrite = true)
-                    tempFile.delete()
-                }
-            } finally {
-                bitmap.recycle()
-            }
+            bitmap = decodeScaledBitmap(tempInput, maxDimension) ?: return@withContext false
+            val decodedBitmap = bitmap
 
             val version = System.currentTimeMillis()
+            val outFile = File(appContext.filesDir, "${CUSTOM_BG_FILE_PREFIX}$version.jpg")
+            val tempOut = File(appContext.filesDir, "${CUSTOM_BG_FILE_PREFIX}$version.jpg.tmp")
+            FileOutputStream(tempOut).use { out ->
+                val compressed = decodedBitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                if (!compressed) return@withContext false
+            }
+            if (!tempOut.renameTo(outFile)) {
+                tempOut.copyTo(outFile, overwrite = true)
+                tempOut.delete()
+            }
+
+            appContext.filesDir.listFiles()
+                ?.filter { file ->
+                    file.name.startsWith(CUSTOM_BG_FILE_PREFIX) && file.name != outFile.name
+                }
+                ?.forEach { oldFile -> oldFile.delete() }
+
             prefs.edit()
                 .putString(KEY_CUSTOM_BG_PATH, outFile.absolutePath)
                 .putLong(KEY_CUSTOM_BG_VERSION, version)
@@ -170,16 +166,64 @@ class SettingsStore(context: Context) {
                 customBackgroundVersion = version,
             )
             true
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             false
+        } finally {
+            bitmap?.recycle()
+            if (tempInput.exists()) {
+                tempInput.delete()
+            }
         }
     }
 
-    fun clearCustomBackgroundImage() {
-        val outFile = File(appContext.filesDir, CUSTOM_BG_FILE_NAME)
-        if (outFile.exists()) {
-            outFile.delete()
+    private fun decodeScaledBitmap(sourceFile: File, maxDimension: Int): Bitmap? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                val source = ImageDecoder.createSource(sourceFile)
+                return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val width = info.size.width
+                    val height = info.size.height
+                    val longest = max(width, height)
+                    if (longest > maxDimension && width > 0 && height > 0) {
+                        val scale = maxDimension.toFloat() / longest.toFloat()
+                        decoder.setTargetSize(
+                            (width * scale).roundToInt().coerceAtLeast(1),
+                            (height * scale).roundToInt().coerceAtLeast(1),
+                        )
+                    }
+                }
+            } catch (_: Throwable) {
+                // Fall back to BitmapFactory below
+            }
         }
+
+        val boundsOptions = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        BitmapFactory.decodeFile(sourceFile.absolutePath, boundsOptions)
+        if (boundsOptions.outWidth <= 0 || boundsOptions.outHeight <= 0) {
+            return null
+        }
+
+        var sampleSize = 1
+        while (
+            (boundsOptions.outWidth / sampleSize) > maxDimension ||
+            (boundsOptions.outHeight / sampleSize) > maxDimension
+        ) {
+            sampleSize *= 2
+        }
+
+        val decodeOptions = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+        }
+        return BitmapFactory.decodeFile(sourceFile.absolutePath, decodeOptions)
+    }
+
+    fun clearCustomBackgroundImage() {
+        appContext.filesDir.listFiles()
+            ?.filter { it.name.startsWith(CUSTOM_BG_FILE_PREFIX) || it.name == CUSTOM_BG_LEGACY_FILE_NAME }
+            ?.forEach { it.delete() }
         prefs.edit()
             .remove(KEY_CUSTOM_BG_PATH)
             .remove(KEY_CUSTOM_BG_VERSION)
@@ -260,7 +304,8 @@ class SettingsStore(context: Context) {
 
     private companion object {
         const val PREFS_NAME = "stokku_settings_prefs"
-        const val CUSTOM_BG_FILE_NAME = "custom_theme_bg.jpg"
+        const val CUSTOM_BG_LEGACY_FILE_NAME = "custom_theme_bg.jpg"
+        const val CUSTOM_BG_FILE_PREFIX = "custom_theme_bg_"
         const val KEY_THEME_MODE = "theme_mode_v3"
         const val KEY_GRADIENT_PRESET = "theme_gradient_preset"
         const val KEY_CUSTOM_BG_PATH = "theme_custom_bg_path"

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -37,31 +38,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.annotation.DrawableRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -93,7 +84,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -354,7 +344,7 @@ private fun SettingsMainMenu(
             ) {
                 Column {
                     SettingsMenuRow(
-                        icon = Icons.Filled.AccountCircle,
+                        iconRes = R.drawable.ic_flat_account,
                         title = "Akun & Sinkronisasi",
                         subtitle = when {
                             isLocalOfflineMode -> "Mode Offline Lokal"
@@ -370,7 +360,7 @@ private fun SettingsMainMenu(
                         color = MaterialTheme.colorScheme.outlineVariant,
                     )
                     SettingsMenuRow(
-                        icon = Icons.Filled.Palette,
+                        iconRes = R.drawable.ic_flat_palette,
                         title = "Tampilan & Tema",
                         subtitle = buildString {
                             append(
@@ -397,7 +387,7 @@ private fun SettingsMainMenu(
                         color = MaterialTheme.colorScheme.outlineVariant,
                     )
                     SettingsMenuRow(
-                        icon = Icons.Filled.Scale,
+                        iconRes = R.drawable.ic_flat_scale,
                         title = "Satuan Sak",
                         subtitle = if (settings.useSackUnit) {
                             "Aktif • 1 sak = ${settings.sackWeightKg} kg"
@@ -412,7 +402,7 @@ private fun SettingsMainMenu(
                         color = MaterialTheme.colorScheme.outlineVariant,
                     )
                     SettingsMenuRow(
-                        icon = Icons.Filled.Tune,
+                        iconRes = R.drawable.ic_flat_stock_adjust,
                         title = "Preferensi Inventaris",
                         subtitle = "Batas min. default ${settings.defaultMinStock} • ${
                             if (settings.showLowStockAlerts) "Peringatan aktif" else "Peringatan nonaktif"
@@ -425,7 +415,7 @@ private fun SettingsMainMenu(
                         color = MaterialTheme.colorScheme.outlineVariant,
                     )
                     SettingsMenuRow(
-                        icon = Icons.Filled.Storage,
+                        iconRes = R.drawable.ic_flat_storage,
                         title = "Data & Ekspor",
                         subtitle = "$itemsCount barang tercatat • Bagikan / salin laporan",
                         testTag = "submenu_data_export",
@@ -436,7 +426,7 @@ private fun SettingsMainMenu(
                         color = MaterialTheme.colorScheme.outlineVariant,
                     )
                     SettingsMenuRow(
-                        icon = Icons.Filled.Info,
+                        iconRes = R.drawable.ic_flat_info,
                         title = "Tentang StokKu",
                         subtitle = "Versi 1.0 • Informasi aplikasi",
                         testTag = "submenu_about",
@@ -450,7 +440,7 @@ private fun SettingsMainMenu(
 
 @Composable
 private fun SettingsMenuRow(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     title: String,
     subtitle: String,
     testTag: String,
@@ -467,15 +457,15 @@ private fun SettingsMenuRow(
     ) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.size(40.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = icon,
+                    painter = painterResource(id = iconRes),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp),
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(22.dp),
                 )
             }
         }
@@ -595,14 +585,16 @@ private fun AccountSyncSubMenu(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Icon(
-                                imageVector = when {
-                                    isLocalOfflineMode -> Icons.Filled.WifiOff
-                                    isOnline -> Icons.Filled.CloudDone
-                                    else -> Icons.Filled.CloudOff
-                                },
+                                painter = painterResource(
+                                    id = if (!isLocalOfflineMode && isOnline) {
+                                        R.drawable.ic_flat_cloud_sync
+                                    } else {
+                                        R.drawable.ic_flat_cloud_off
+                                    }
+                                ),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(22.dp),
                             )
                             Text(
                                 text = when {
@@ -697,25 +689,74 @@ private fun AppearanceSubMenu(
     val scope = rememberCoroutineScope()
     var isUploadingImage by remember { mutableStateOf(false) }
 
+    fun handlePickedImage(uri: Uri?) {
+        if (uri == null) return
+        isUploadingImage = true
+        scope.launch {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            val saved = onSaveCustomBackgroundImage(uri)
+            isUploadingImage = false
+            onNotify(
+                if (saved) {
+                    "Gambar latar berhasil dipasang."
+                } else {
+                    "Gagal memuat gambar dari perangkat."
+                }
+            )
+        }
+    }
+
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
-        onResult = { uri ->
-            if (uri != null) {
-                isUploadingImage = true
-                scope.launch {
-                    val saved = onSaveCustomBackgroundImage(uri)
-                    isUploadingImage = false
-                    onNotify(
-                        if (saved) {
-                            "Gambar latar berhasil dipasang."
-                        } else {
-                            "Gagal memuat gambar dari perangkat."
-                        }
-                    )
-                }
-            }
-        },
+        onResult = ::handlePickedImage,
     )
+    val openDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+        onResult = ::handlePickedImage,
+    )
+    val getContentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+        onResult = ::handlePickedImage,
+    )
+
+    fun launchFilePicker() {
+        try {
+            openDocumentLauncher.launch(arrayOf("image/*"))
+        } catch (_: ActivityNotFoundException) {
+            try {
+                getContentLauncher.launch("image/*")
+            } catch (_: ActivityNotFoundException) {
+                onNotify("Tidak ditemukan pemilih berkas gambar di perangkat ini.")
+            }
+        } catch (_: SecurityException) {
+            try {
+                getContentLauncher.launch("image/*")
+            } catch (_: Exception) {
+                onNotify("Gagal membuka pemilih berkas gambar.")
+            }
+        }
+    }
+
+    fun launchGalleryOrFallback() {
+        if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) {
+            try {
+                photoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Fall back to OpenDocument / GetContent
+            } catch (_: SecurityException) {
+                // Fall back to OpenDocument / GetContent
+            }
+        }
+        launchFilePicker()
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubMenuHeader(title = "Tampilan & Tema", onBack = onBack)
@@ -1030,11 +1071,7 @@ private fun AppearanceSubMenu(
                         }
 
                         Button(
-                            onClick = {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
+                            onClick = ::launchGalleryOrFallback,
                             enabled = !isUploadingImage,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
@@ -1051,14 +1088,42 @@ private fun AppearanceSubMenu(
                                 Spacer(Modifier.width(8.dp))
                                 Text("Memasang Gambar...")
                             } else {
-                                Icon(
-                                    imageVector = Icons.Filled.PhotoLibrary,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_flat_gallery),
+                                            contentDescription = null,
+                                            tint = Color.Unspecified,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
                                 Spacer(Modifier.width(8.dp))
                                 Text("Unggah Gambar dari Perangkat")
                             }
+                        }
+
+                        OutlinedButton(
+                            onClick = ::launchFilePicker,
+                            enabled = !isUploadingImage,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("upload_theme_image_file_button"),
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_flat_folder),
+                                contentDescription = null,
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Pilih dari File / Folder")
                         }
 
                         if (customFile != null) {
@@ -1963,20 +2028,11 @@ private fun AboutSubMenu(onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(48.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Inventory2,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(26.dp),
-                                    )
-                                }
-                            }
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_flat_brand_box),
+                                contentDescription = null,
+                                modifier = Modifier.size(46.dp),
+                            )
                             Column {
                                 Text(
                                     text = stringResource(R.string.app_name),
@@ -2171,10 +2227,10 @@ private fun UserAvatarBadge(
             Box(contentAlignment = Alignment.Center) {
                 if (isLocalOfflineMode) {
                     Icon(
-                        imageVector = Icons.Filled.WifiOff,
+                        painter = painterResource(id = R.drawable.ic_flat_cloud_off),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size((sizeDp / 2).dp),
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size((sizeDp / 2 + 4).dp),
                     )
                 } else {
                     val initial = (user?.displayName ?: user?.email ?: "U")

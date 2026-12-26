@@ -18,6 +18,10 @@ import com.example.data.calculateFinishedStockKgLong
 import com.example.data.calculateRawTotalKg
 import com.example.data.roundKgValue
 import com.example.ui.components.formatKgDecimal
+import com.example.ui.screens.CalendarDayKey
+import com.example.ui.screens.dayKeyRangeMillis
+import com.example.ui.screens.isTimestampOnCalendarDay
+import com.example.ui.screens.todayCalendarDayKey
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -33,6 +37,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 enum class CatalogFilter {
     ALL,
@@ -165,6 +171,91 @@ class InventoryViewModel(
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     private val _sackWeightKg = MutableStateFlow(25)
+    private val _activeDayKey = MutableStateFlow(todayCalendarDayKey())
+    private val rolloverMutex = Mutex()
+    private var lastPurgedDayKey: CalendarDayKey? = null
+    private var attemptedStaleIdsForDay: Set<String> = emptySet()
+
+    private data class RolloverSnapshot(
+        val dayKey: CalendarDayKey,
+        val movements: List<StockMovement>,
+        val sales: List<SaleRecord>,
+        val expenses: List<ExpenseRecord>,
+    )
+
+    init {
+        viewModelScope.launch {
+            combine(
+                _activeDayKey,
+                movementsState,
+                salesState,
+                expensesState,
+            ) { dayKey, movState, saleState, expState ->
+                RolloverSnapshot(
+                    dayKey = dayKey,
+                    movements = (movState as? UiState.Success)?.data.orEmpty(),
+                    sales = (saleState as? UiState.Success)?.data.orEmpty(),
+                    expenses = (expState as? UiState.Success)?.data.orEmpty(),
+                )
+            }.collect { snapshot ->
+                purgeStaleTransactionsIfNeeded(snapshot)
+            }
+        }
+    }
+
+    fun onActiveDayChanged(dayKey: CalendarDayKey) {
+        if (_activeDayKey.value != dayKey) {
+            _activeDayKey.value = dayKey
+            _movementFilter.value = null
+        }
+    }
+
+    private suspend fun purgeStaleTransactionsIfNeeded(snapshot: RolloverSnapshot) {
+        rolloverMutex.withLock {
+            val dayKey = snapshot.dayKey
+            if (lastPurgedDayKey != dayKey) {
+                attemptedStaleIdsForDay = emptySet()
+            }
+            val staleMovIds = snapshot.movements
+                .filter { it.createdAt != null && !isTimestampOnCalendarDay(it.createdAt, dayKey) }
+                .map { it.id }
+                .toSet()
+            val staleSaleIds = snapshot.sales
+                .filter { it.createdAt != null && !isTimestampOnCalendarDay(it.createdAt, dayKey) }
+                .map { it.id }
+                .toSet()
+            val staleExpenseIds = snapshot.expenses
+                .filter { it.createdAt != null && !isTimestampOnCalendarDay(it.createdAt, dayKey) }
+                .map { it.id }
+                .toSet()
+            val allStaleIds = staleMovIds + staleSaleIds + staleExpenseIds
+            val dayChanged = lastPurgedDayKey != dayKey
+            val hasNewStaleDocs = allStaleIds.any { it !in attemptedStaleIdsForDay }
+            if (!dayChanged && !hasNewStaleDocs) return@withLock
+
+            val previousPurgedDay = lastPurgedDayKey
+            val (dayStartMillis, nextDayStartMillis) = dayKeyRangeMillis(dayKey)
+            val result = repository.clearTransactionsOutsideDay(
+                userId = currentUserId,
+                dayStartMillis = dayStartMillis,
+                nextDayStartMillis = nextDayStartMillis,
+                staleMovementIds = staleMovIds,
+                staleSaleIds = staleSaleIds,
+                staleExpenseIds = staleExpenseIds,
+            )
+            attemptedStaleIdsForDay = attemptedStaleIdsForDay + allStaleIds
+            result.onSuccess { deletedCount ->
+                lastPurgedDayKey = dayKey
+                if (deletedCount > 0 || (previousPurgedDay != null && previousPurgedDay != dayKey)) {
+                    _messages.tryEmit(
+                        "Tanggal berganti: semua transaksi sebelumnya dikosongkan, sisa stok tetap dipertahankan."
+                    )
+                }
+            }.onFailure { error ->
+                Log.w(TAG, "Failed clearing stale transactions for $dayKey", error)
+            }
+        }
+    }
 
     fun updateSackWeightKg(weightKg: Int) {
         _sackWeightKg.value = weightKg.coerceIn(1, 500)

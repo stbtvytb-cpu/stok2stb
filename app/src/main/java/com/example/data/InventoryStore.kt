@@ -132,4 +132,13 @@ interface InventoryStore {
         userId: String,
         expenseId: String,
     ): Result<Unit>
+
+    suspend fun clearTransactionsOutsideDay(
+        userId: String,
+        dayStartMillis: Long,
+        nextDayStartMillis: Long,
+        staleMovementIds: Set<String> = emptySet(),
+        staleSaleIds: Set<String> = emptySet(),
+        staleExpenseIds: Set<String> = emptySet(),
+    ): Result<Int>
 }

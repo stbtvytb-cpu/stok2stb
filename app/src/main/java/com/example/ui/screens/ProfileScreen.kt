@@ -26,22 +26,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.annotation.DrawableRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -71,7 +64,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -123,7 +115,11 @@ fun ProfileScreen(
     }
     val displayBusinessName = settings.businessName.ifBlank { "Usaha StokKu" }
     val displayRole = settings.businessRole.ifBlank { "Pemilik Usaha" }
-    val salesCount = (salesState as? UiState.Success)?.data?.size ?: 0
+    val todayKey = rememberCurrentDayKey()
+    val todaySales = remember(salesState, todayKey) {
+        filterSalesForDay((salesState as? UiState.Success)?.data.orEmpty(), todayKey)
+    }
+    val salesCount = todaySales.size
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -205,7 +201,7 @@ fun ProfileScreen(
                 ) {
                     Column {
                         ProfileDetailRow(
-                            icon = Icons.Filled.Person,
+                            iconRes = R.drawable.ic_flat_account,
                             label = "Nama Pemilik",
                             value = displayOwnerName,
                             isPlaceholder = false,
@@ -213,7 +209,7 @@ fun ProfileScreen(
                         )
                         ProfileDivider()
                         ProfileDetailRow(
-                            icon = Icons.Filled.Storefront,
+                            iconRes = R.drawable.ic_flat_store,
                             label = "Nama Toko / Usaha",
                             value = settings.businessName.ifBlank { "Ketuk untuk mengisi nama usaha" },
                             isPlaceholder = settings.businessName.isBlank(),
@@ -221,7 +217,7 @@ fun ProfileScreen(
                         )
                         ProfileDivider()
                         ProfileDetailRow(
-                            icon = Icons.Filled.Badge,
+                            iconRes = R.drawable.ic_flat_badge,
                             label = "Peran / Jabatan",
                             value = displayRole,
                             isPlaceholder = false,
@@ -229,7 +225,7 @@ fun ProfileScreen(
                         )
                         ProfileDivider()
                         ProfileDetailRow(
-                            icon = Icons.Filled.Phone,
+                            iconRes = R.drawable.ic_flat_phone,
                             label = "No. Telepon / WhatsApp",
                             value = settings.phoneNumber.ifBlank { "Belum diisi" },
                             isPlaceholder = settings.phoneNumber.isBlank(),
@@ -237,7 +233,7 @@ fun ProfileScreen(
                         )
                         ProfileDivider()
                         ProfileDetailRow(
-                            icon = Icons.Filled.LocationOn,
+                            iconRes = R.drawable.ic_flat_location,
                             label = "Alamat Usaha",
                             value = settings.businessAddress.ifBlank { "Belum diisi" },
                             isPlaceholder = settings.businessAddress.isBlank(),
@@ -276,27 +272,21 @@ fun ProfileScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isLocalOfflineMode) {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                } else {
-                                    MaterialTheme.colorScheme.tertiaryContainer
-                                },
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier.size(40.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = when {
-                                            isLocalOfflineMode -> Icons.Filled.WifiOff
-                                            isOnline -> Icons.Filled.CloudDone
-                                            else -> Icons.Filled.CloudOff
-                                        },
+                                        painter = painterResource(
+                                            id = if (!isLocalOfflineMode && isOnline) {
+                                                R.drawable.ic_flat_cloud_sync
+                                            } else {
+                                                R.drawable.ic_flat_cloud_off
+                                            }
+                                        ),
                                         contentDescription = null,
-                                        tint = if (isLocalOfflineMode) {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        } else {
-                                            MaterialTheme.colorScheme.onTertiaryContainer
-                                        },
-                                        modifier = Modifier.size(20.dp),
+                                        tint = Color.Unspecified,
+                                        modifier = Modifier.size(24.dp),
                                     )
                                 }
                             }
@@ -331,10 +321,10 @@ fun ProfileScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Email,
+                                    painter = painterResource(id = R.drawable.ic_flat_email),
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Text(
                                     text = "Terhubung sebagai ${user.email}",
@@ -412,10 +402,10 @@ fun ProfileScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Settings,
+                                painter = painterResource(id = R.drawable.ic_flat_settings),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(22.dp),
                             )
                             Text(
                                 text = "Pengaturan Aplikasi & Satuan Sak",
@@ -642,7 +632,7 @@ private fun ProfileStatColumn(
 
 @Composable
 private fun ProfileDetailRow(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     label: String,
     value: String,
     isPlaceholder: Boolean,
@@ -659,15 +649,15 @@ private fun ProfileDetailRow(
     ) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.size(38.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = icon,
+                    painter = painterResource(id = iconRes),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(19.dp),
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(22.dp),
                 )
             }
         }

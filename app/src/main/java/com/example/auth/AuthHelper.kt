@@ -26,12 +26,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.annotation.DrawableRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -53,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -307,20 +303,11 @@ fun AuthScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.Inventory2,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.ic_flat_brand_box),
+                    contentDescription = null,
+                    modifier = Modifier.size(38.dp),
+                )
                 Text(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleLarge,
@@ -376,17 +363,17 @@ fun AuthScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 AuthFeatureRow(
-                    icon = Icons.Filled.Inventory2,
+                    iconRes = R.drawable.ic_flat_catalog,
                     title = "Katalog & Pelacakan SKU",
                     subtitle = "Catat harga, SKU, dan stok minimum tiap produk.",
                 )
                 AuthFeatureRow(
-                    icon = Icons.Filled.NotificationsActive,
+                    iconRes = R.drawable.ic_flat_warning,
                     title = "Peringatan Stok Menipis",
                     subtitle = "Deteksi barang yang perlu segera di-restok otomatis.",
                 )
                 AuthFeatureRow(
-                    icon = Icons.Filled.CloudSync,
+                    iconRes = R.drawable.ic_flat_cloud_sync,
                     title = "Sinkronisasi Cloud Aman",
                     subtitle = "Riwayat masuk-keluar barang tersimpan per akun Google.",
                 )
@@ -434,9 +421,10 @@ fun AuthScreen(
                     .testTag("offline_mode_button"),
             ) {
                 Icon(
-                    imageVector = Icons.Filled.WifiOff,
+                    painter = painterResource(id = R.drawable.ic_flat_cloud_off),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
@@ -459,7 +447,7 @@ fun AuthScreen(
 
 @Composable
 private fun AuthFeatureRow(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     title: String,
     subtitle: String,
 ) {
@@ -470,15 +458,15 @@ private fun AuthFeatureRow(
     ) {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.size(40.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = icon,
+                    painter = painterResource(id = iconRes),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp),
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(22.dp),
                 )
             }
         }
